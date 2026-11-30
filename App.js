@@ -153,11 +153,11 @@ export default function App() {
   const completeLesson = () => {
     if (!lesson) return;
     setState((current) => {
-      if (current.completed?.[lesson.id]) return current;
+      const alreadyCompleted = Boolean(current.completed?.[lesson.id]);
       return {
         ...current,
         completed: { ...current.completed, [lesson.id]: true },
-        xp: (current.xp || 0) + 10,
+        xp: (current.xp || 0) + (alreadyCompleted ? 0 : 10),
         streak: recordLearningDay(current.streak || EMPTY_STREAK)
       };
     });
@@ -391,7 +391,7 @@ export default function App() {
             ["How do I change my username or password?", "Account settings will be expanded with profile management and password recovery when the authentication backend is configured."],
             ["How do I report something in the forum?", "Use the report action on a post. Reports should be reviewed by moderators before action is taken."]
           ].map(([q,a]) => <View key={q} style={styles.panel}><Text style={styles.question}>{q}</Text><Text style={styles.body}>{a}</Text></View>)}
-          <View style={styles.panel}><Text style={styles.sectionTitle}>NEED MORE HELP?</Text><Text style={styles.body}>Email support: support@fish-it.app (address placeholder; configure a real support inbox before launch).</Text></View>
+          <View style={styles.panel}><Text style={styles.sectionTitle}>NEED MORE HELP?</Text><Text style={styles.body}>A direct support contact will be published before launch. Please do not share passwords or private information in support requests.</Text></View>
         </ScrollView>
       )}
 
