@@ -1,150 +1,293 @@
-import React, { useEffect, useState } from "react";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput,
-  TouchableOpacity, View
+  TouchableOpacity, View, ActivityIndicator, Alert
 } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { TRACKS, LESSONS } from "./src/lessons/lessons";
+import LearningPath from "./src/components/LearningPath";
+import StreakCalendar from "./src/components/StreakCalendar";
 import { checkCodeLesson, checkQuiz } from "./src/engine/checker";
+import { recordLearningDay } from "./src/engine/streaks";
+import { isSupabaseConfigured, supabase } from "./src/services/supabase";
+import { registerWithEmail, signInWithEmail, signInWithGoogle, signOut } from "./src/services/auth";
+import { createForumPost, loadForumPosts, reportForumPost } from "./src/services/community";
+import { loadCloudProgress, saveCloudProgress } from "./src/services/progressSync";
 
 const GREEN = "#A7FF35";
 const MUTED = "#91A18D";
+const STORAGE_KEY = "fish-it-v2-state";
+const EMPTY_STREAK = { lastActiveDate: null, currentStreak: 0, longestStreak: 0, activityDates: [] };
+
+function Button({ title, onPress, secondary = false, disabled = false }) {
+  return (
+    <TouchableOpacity disabled={disabled} onPress={onPress} style={[styles.button, secondary && styles.buttonSecondary, disabled && styles.disabled]}>
+      <Text style={[styles.buttonText, secondary && styles.buttonTextSecondary]}>{title}</Text>
+    </TouchableOpacity>
+  );
+}
+
+function Field({ label, value, onChangeText, placeholder, secureTextEntry, autoCapitalize = "none", keyboardType = "default" }) {
+  return (
+    <View style={styles.fieldWrap}>
+      <Text style={styles.fieldLabel}>{label}</Text>
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor="#64715F"
+        secureTextEntry={secureTextEntry}
+        autoCapitalize={autoCapitalize}
+        autoCorrect={false}
+        keyboardType={keyboardType}
+        style={styles.field}
+      />
+    </View>
+  );
+}
 
 export default function App() {
+  const [screen, setScreen] = useState("home");
   const [selectedTrack, setSelectedTrack] = useState(null);
   const [lessonIndex, setLessonIndex] = useState(0);
   const [code, setCode] = useState("");
   const [selectedAnswer, setSelectedAnswer] = useState(null);
   const [quizResult, setQuizResult] = useState(null);
   const [codeResult, setCodeResult] = useState(null);
-  const [completed, setCompleted] = useState({});
-  const [progressLoaded, setProgressLoaded] = useState(false);
+  const [state, setState] = useState({
+    completed: {}, streak: EMPTY_STREAK, xp: 0, guest: true, username: "Guest learner"
+  });
+  const [loaded, setLoaded] = useState(false);
+  const [authSession, setAuthSession] = useState(null);
+  const [cloudUserId, setCloudUserId] = useState(null);
+  const [authMode, setAuthMode] = useState("signin");
+  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [posts, setPosts] = useState([]);
+  const [forumTrack, setForumTrack] = useState("all");
+  const [postTitle, setPostTitle] = useState("");
+  const [postBody, setPostBody] = useState("");
+  const [postCategory, setPostCategory] = useState("general");
 
   useEffect(() => {
     let active = true;
-    AsyncStorage.getItem("fish-it-progress")
-      .then((saved) => {
-        if (active && saved) setCompleted(JSON.parse(saved));
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (active) setProgressLoaded(true);
-      });
+    AsyncStorage.getItem(STORAGE_KEY).then((saved) => {
+      if (active && saved) {
+        try { setState((current) => ({ ...current, ...JSON.parse(saved) })); } catch {}
+      }
+    }).catch(() => {}).finally(() => { if (active) setLoaded(true); });
     return () => { active = false; };
   }, []);
 
   useEffect(() => {
-    if (!progressLoaded) return;
-    AsyncStorage.setItem("fish-it-progress", JSON.stringify(completed)).catch(() => {});
-  }, [completed, progressLoaded]);
+    if (!loaded) return;
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state)).catch(() => {});
+  }, [state, loaded]);
+
+  useEffect(() => {
+    if (!supabase) return;
+    let active = true;
+    supabase.auth.getSession().then(({ data }) => {
+      if (active) setAuthSession(data.session);
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setAuthSession(session);
+      if (session?.user) {
+        const displayName = session.user.user_metadata?.username || session.user.email?.split("@")[0] || "Learner";
+        setState((current) => ({ ...current, guest: false, username: displayName }));
+      }
+    });
+    return () => { active = false; listener.subscription.unsubscribe(); };
+  }, []);
+
+  useEffect(() => {
+    const userId = authSession?.user?.id;
+    if (!loaded || !userId) { setCloudUserId(null); return; }
+    let active = true;
+    setCloudUserId(null);
+    loadCloudProgress(userId).then((cloud) => {
+      if (!active || !cloud) return;
+      setState((current) => ({
+        ...current,
+        completed: { ...(current.completed || {}), ...(cloud.completed || {}) },
+        xp: Math.max(current.xp || 0, cloud.xp || 0),
+        streak: (cloud.streak?.lastActiveDate || "") > (current.streak?.lastActiveDate || "") ? cloud.streak : (current.streak || cloud.streak)
+      }));
+    }).catch((error) => {
+      if (active) setNotice("Cloud progress could not be loaded: " + error.message);
+    }).finally(() => { if (active) setCloudUserId(userId); });
+    return () => { active = false; };
+  }, [authSession?.user?.id, loaded]);
+
+  useEffect(() => {
+    if (!cloudUserId || cloudUserId !== authSession?.user?.id) return;
+    saveCloudProgress(cloudUserId, state).catch((error) => setNotice("Cloud progress could not be saved: " + error.message));
+  }, [state, cloudUserId, authSession?.user?.id]);
 
   const lessons = selectedTrack ? (LESSONS[selectedTrack.id] || []) : [];
   const lesson = lessons[lessonIndex];
-  const completedCount = Object.keys(completed).length;
-  const progress = Math.round((completedCount / TRACKS.length) * 100);
+  const completedCount = Object.keys(state.completed || {}).filter((key) => state.completed[key]).length;
+  const totalLessons = Object.values(LESSONS).reduce((sum, list) => sum + list.length, 0);
+  const progress = Math.round((completedCount / Math.max(totalLessons, 1)) * 100);
+  const isSignedIn = Boolean(authSession?.user);
 
   const openTrack = (track) => {
     setSelectedTrack(track);
-    setLessonIndex(0);
-    setCode(LESSONS[track.id]?.[0]?.starterCode || "");
+    setScreen("path");
+  };
+
+  const openLesson = (index) => {
+    const nextLesson = (LESSONS[selectedTrack.id] || [])[index];
+    const previous = (LESSONS[selectedTrack.id] || [])[index - 1];
+    if (!nextLesson || (previous && !state.completed?.[previous.id])) return;
+    setLessonIndex(index);
+    setCode(nextLesson.starterCode || "");
     setSelectedAnswer(null);
     setQuizResult(null);
     setCodeResult(null);
+    setScreen("lesson");
   };
 
-
+  const completeLesson = () => {
+    if (!lesson) return;
+    setState((current) => {
+      const alreadyCompleted = Boolean(current.completed?.[lesson.id]);
+      return {
+        ...current,
+        completed: { ...current.completed, [lesson.id]: true },
+        xp: (current.xp || 0) + (alreadyCompleted ? 0 : 10),
+        streak: recordLearningDay(current.streak || EMPTY_STREAK)
+      };
+    });
+  };
 
   const submitQuiz = () => {
     const result = checkQuiz(selectedAnswer, lesson.quiz);
     setQuizResult(result);
-    if (result.ok) setCompleted((current) => ({ ...current, [lesson.id]: true }));
+    if (result.ok) completeLesson();
   };
 
   const runCode = async () => {
-    const result = await checkCodeLesson({
-      code,
-      expectedOutput: lesson.expectedOutput,
-      runner: null
-    });
+    const result = await checkCodeLesson({ code, expectedOutput: lesson.expectedOutput, runner: null });
     setCodeResult(result);
   };
 
-  if (selectedTrack && lesson) {
+  const doAuth = async () => {
+    setBusy(true); setNotice("");
+    try {
+      if (authMode === "signup") {
+        const result = await registerWithEmail({ username, email, password });
+        setNotice(result.session ? "Account created! You're signed in." : "Check your email to confirm your account, then sign in.");
+        if (result.session) setScreen("home");
+      } else {
+        await signInWithEmail({ email, password });
+        setNotice("Welcome back!");
+        setScreen("home");
+      }
+    } catch (error) { setNotice(error.message || "Account request failed."); }
+    finally { setBusy(false); }
+  };
+
+  const doGoogle = async () => {
+    setBusy(true); setNotice("");
+    try { await signInWithGoogle(); setScreen("home"); }
+    catch (error) { setNotice(error.message || "Google sign-in failed."); }
+    finally { setBusy(false); }
+  };
+
+  const doSignOut = async () => {
+    try {
+      await signOut();
+      setState((current) => ({ ...current, guest: true, username: "Guest learner" }));
+      setScreen("home");
+    } catch (error) { setNotice(error.message); }
+  };
+
+  const refreshForum = async () => {
+    setBusy(true); setNotice("");
+    try { setPosts(await loadForumPosts(forumTrack)); }
+    catch (error) { setNotice(error.message); }
+    finally { setBusy(false); }
+  };
+
+  const publishPost = async () => {
+    setBusy(true); setNotice("");
+    try {
+      await createForumPost({ title: postTitle, body: postBody, track: postCategory });
+      setPostTitle(""); setPostBody("");
+      setNotice("Your post was published.");
+      await refreshForum();
+    } catch (error) { setNotice(error.message); }
+    finally { setBusy(false); }
+  };
+
+  const askReport = (post) => {
+    Alert.alert("Report this post", "Send this post to the moderation queue for review?", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Report", style: "destructive", onPress: async () => {
+        try {
+          await reportForumPost(post.id, "Community guidelines concern");
+          setNotice("Report submitted for moderator review.");
+        } catch (error) { setNotice(error.message); }
+      }}
+    ]);
+  };
+
+  const showNotice = notice ? <Text style={styles.notice}>{notice}</Text> : null;
+
+  if (!loaded) {
+    return <SafeAreaView style={styles.safe}><View style={styles.loading}><ActivityIndicator color={GREEN} /><Text style={styles.muted}>Loading your learning journey…</Text></View></SafeAreaView>;
+  }
+
+  if (screen === "path" && selectedTrack) {
+    return <LearningPath track={selectedTrack} lessons={LESSONS[selectedTrack.id] || []} completed={state.completed} xp={state.xp || 0} onOpen={openLesson} onBack={() => setScreen("home")} />;
+  }
+
+  if (screen === "lesson" && selectedTrack && lesson) {
     return (
       <SafeAreaView style={styles.safe}>
         <StatusBar barStyle="light-content" />
         <View style={styles.topBar}>
-          <TouchableOpacity onPress={() => setSelectedTrack(null)} style={styles.backButton}>
-            <Text style={styles.backText}>‹  TRACKS</Text>
-          </TouchableOpacity>
+          <TouchableOpacity onPress={() => setScreen("path")}><Text style={styles.backText}>‹  PATH</Text></TouchableOpacity>
           <Text style={styles.brandSmall}>FISH<Text style={styles.green}>_IT</Text></Text>
+          <Text style={styles.xpPill}>⚡ {state.xp} XP</Text>
         </View>
         <ScrollView contentContainerStyle={styles.lessonContent}>
-          <Text style={styles.eyebrow}>{selectedTrack.name.toUpperCase()}  /  LESSON {lessonIndex + 1}</Text>
+          <Text style={styles.eyebrow}>{selectedTrack.name.toUpperCase()}  •  STEP {lessonIndex + 1}</Text>
           <Text style={styles.lessonTitle}>{lesson.title}</Text>
-          <Text style={styles.level}>{lesson.level} lesson</Text>
-
+          <View style={styles.lessonProgress}><View style={[styles.lessonProgressFill, { width: state.completed?.[lesson.id] ? "100%" : "35%" }]} /></View>
           <View style={styles.panel}>
             <Text style={styles.sectionTitle}>LEARN</Text>
             <Text style={styles.body}>{lesson.explanation}</Text>
           </View>
-
           <View style={styles.panel}>
-            <Text style={styles.sectionTitle}>YOUR TASK</Text>
+            <Text style={styles.sectionTitle}>YOUR MISSION</Text>
             <Text style={styles.body}>{lesson.task}</Text>
           </View>
-
           <View style={styles.panel}>
-            <View style={styles.codeHeader}>
-              <Text style={styles.sectionTitle}>CODE EDITOR</Text>
-              <Text style={styles.languageTag}>{selectedTrack.name}</Text>
-            </View>
-            <TextInput
-              value={code}
-              onChangeText={(value) => { setCode(value); setCodeResult(null); }}
-              multiline
-              autoCapitalize="none"
-              autoCorrect={false}
-              spellCheck={false}
-              textAlignVertical="top"
-              style={styles.editor}
-              accessibilityLabel="Code editor"
-            />
-            <TouchableOpacity style={styles.runButton} onPress={runCode}>
-              <Text style={styles.runButtonText}>▶  CHECK CODE</Text>
-            </TouchableOpacity>
-            {codeResult && (
-              <Text style={codeResult.ok ? styles.successText : styles.noticeText}>
-                {codeResult.message}
-              </Text>
-            )}
+            <Text style={styles.sectionTitle}>TRY IT YOURSELF</Text>
+            <TextInput value={code} onChangeText={(value) => { setCode(value); setCodeResult(null); }} multiline autoCapitalize="none" autoCorrect={false} spellCheck={false} textAlignVertical="top" style={styles.editor} accessibilityLabel="Code editor" />
+            <Button title="▶  CHECK MY CODE" onPress={runCode} secondary />
+            {codeResult && <Text style={codeResult.ok ? styles.success : styles.notice}>{codeResult.message}</Text>}
           </View>
-
           <View style={styles.panel}>
-            <Text style={styles.sectionTitle}>QUICK QUIZ</Text>
+            <Text style={styles.sectionTitle}>QUICK CHALLENGE</Text>
             <Text style={styles.question}>{lesson.quiz.question}</Text>
-            {lesson.quiz.options.map((option, index) => {
-              const active = selectedAnswer === index;
-              return (
-                <TouchableOpacity
-                  key={index}
-                  onPress={() => { setSelectedAnswer(index); setQuizResult(null); }}
-                  style={[styles.option, active && styles.optionActive]}
-                >
-                  <Text style={[styles.optionLetter, active && styles.green]}>{String.fromCharCode(65 + index)}</Text>
-                  <Text style={styles.optionText}>{option}</Text>
-                </TouchableOpacity>
-              );
-            })}
-            <TouchableOpacity style={styles.primaryButton} onPress={submitQuiz}>
-              <Text style={styles.primaryButtonText}>SUBMIT ANSWER</Text>
-            </TouchableOpacity>
-            {quizResult && (
-              <Text style={quizResult.ok ? styles.successText : styles.noticeText}>{quizResult.message}</Text>
-            )}
+            {lesson.quiz.options.map((option, index) => (
+              <TouchableOpacity key={index} onPress={() => { setSelectedAnswer(index); setQuizResult(null); }} style={[styles.option, selectedAnswer === index && styles.optionActive]}>
+                <Text style={styles.optionLetter}>{String.fromCharCode(65 + index)}</Text><Text style={styles.optionText}>{option}</Text>
+              </TouchableOpacity>
+            ))}
+            <Button title="CHECK ANSWER" onPress={submitQuiz} disabled={selectedAnswer === null} />
+            {quizResult && <Text style={quizResult.ok ? styles.success : styles.notice}>{quizResult.message}</Text>}
+            {state.completed?.[lesson.id] && <Text style={styles.success}>✓ Lesson completed • +10 XP earned</Text>}
           </View>
-          <Text style={styles.footerNote}>Your progress is saved on this device.</Text>
+          <Text style={styles.footerNote}>Keep going. Every expert started as a beginner.</Text>
         </ScrollView>
+        <BottomNav screen={screen} setScreen={setScreen} />
       </SafeAreaView>
     );
   }
@@ -152,109 +295,245 @@ export default function App() {
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle="light-content" />
-      <ScrollView contentContainerStyle={styles.homeContent}>
-        <View style={styles.header}>
-          <View>
-            <Text style={styles.brand}>FISH<Text style={styles.green}>_IT</Text></Text>
-            <Text style={styles.tagline}>LEARN TO CODE. ONE STEP AT A TIME.</Text>
-          </View>
-          <View style={styles.lighthouseMark}><Text style={styles.lighthouseIcon}>⌁</Text></View>
-        </View>
+      <View style={styles.topBar}>
+        <View><Text style={styles.brandSmall}>FISH<Text style={styles.green}>_IT</Text></Text><Text style={styles.tagline}>LEARN TO CODE. ONE STEP AT A TIME.</Text></View>
+        <TouchableOpacity onPress={() => { setNotice(""); setScreen("account"); }} style={styles.avatar}><Text style={styles.avatarText}>{(state.username || "G").slice(0,1).toUpperCase()}</Text></TouchableOpacity>
+      </View>
 
-        <View style={styles.hero}>
-          <Text style={styles.eyebrow}>WELCOME, BUILDER</Text>
-          <Text style={styles.heroTitle}>Your next skill{ "\n" }starts <Text style={styles.green}>here.</Text></Text>
-          <Text style={styles.heroCopy}>Pick a track. Learn the basics. Write real code.</Text>
-          <View style={styles.progressHeader}>
-            <Text style={styles.progressLabel}>YOUR LEARNING JOURNEY</Text>
-            <Text style={styles.progressValue}>{progress}%</Text>
+      {screen === "home" && (
+        <ScrollView contentContainerStyle={styles.homeContent}>
+          <View style={styles.hero}>
+            <View style={styles.heroTop}><Text style={styles.eyebrow}>YOUR LEARNING PATH</Text><Text style={styles.streak}>🔥 {state.streak?.currentStreak || 0} DAY STREAK</Text></View>
+            <Text style={styles.heroTitle}>Let's get coding, <Text style={styles.green}>{(state.username || "builder").split(" ")[0]}.</Text></Text>
+            <Text style={styles.heroCopy}>Small steps today. Big skills tomorrow.</Text>
+            <View style={styles.statsRow}>
+              <Stat value={String(state.xp || 0)} label="TOTAL XP" />
+              <Stat value={String(completedCount)} label="LESSONS" />
+              <Stat value={String(state.streak?.longestStreak || 0)} label="BEST STREAK" />
+            </View>
+            <StreakCalendar activityDates={state.streak?.activityDates || []} />
+            <View style={styles.progressHeader}><Text style={styles.progressLabel}>OVERALL PROGRESS</Text><Text style={styles.progressValue}>{progress}%</Text></View>
+            <View style={styles.progressTrack}><View style={[styles.progressFill, { width: progress + "%" }]} /></View>
           </View>
-          <View style={styles.progressTrack}><View style={[styles.progressFill, { width: progress + "%" }]} /></View>
-          <Text style={styles.progressCaption}>{completedCount} lessons completed</Text>
-        </View>
 
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionHeading}>CHOOSE YOUR TRACK</Text>
-          <Text style={styles.trackCount}>08 TRACKS</Text>
-        </View>
-        <View style={styles.trackGrid}>
-          {TRACKS.map((track) => {
-            const count = (LESSONS[track.id] || []).length;
+          <View style={styles.sectionHeader}><Text style={styles.sectionHeading}>YOUR COURSES</Text><Text style={styles.trackCount}>08 PATHS</Text></View>
+          {TRACKS.map((track, index) => {
+            const trackLessons = LESSONS[track.id] || [];
+            const done = trackLessons.filter((item) => state.completed?.[item.id]).length;
             return (
-              <TouchableOpacity key={track.id} style={styles.trackCard} onPress={() => openTrack(track)}>
-                <View style={[styles.trackSymbol, { borderColor: track.color + "70" }]}>
-                  <Text style={[styles.trackSymbolText, { color: track.color }]}>{track.symbol}</Text>
+              <TouchableOpacity key={track.id} style={styles.pathCard} onPress={() => openTrack(track)}>
+                <View style={[styles.pathIcon, { borderColor: track.color + "88" }]}><Text style={[styles.pathIconText, { color: track.color }]}>{track.symbol}</Text></View>
+                <View style={styles.pathInfo}>
+                  <View style={styles.pathTitleRow}><Text style={styles.pathTitle}>{track.name}</Text><Text style={styles.pathProgress}>{done}/{trackLessons.length}</Text></View>
+                  <Text style={styles.pathDescription}>{track.description}</Text>
+                  <View style={styles.pathBar}><View style={[styles.pathBarFill, { width: (trackLessons.length ? done / trackLessons.length * 100 : 0) + "%", backgroundColor: track.color }]} /></View>
+                  <Text style={styles.pathSub}>{done ? "LESSON COMPLETED" : index === 0 ? "START HERE" : "BEGINNER PATH"}</Text>
                 </View>
-                <Text style={styles.trackName}>{track.name}</Text>
-                <Text style={styles.trackDescription}>{track.description}</Text>
-                <View style={styles.trackBottom}>
-                  <Text style={styles.lessonCount}>{count} {count === 1 ? "LESSON" : "LESSONS"}</Text>
-                  <Text style={styles.arrow}>↗</Text>
-                </View>
+                <Text style={styles.pathArrow}>›</Text>
               </TouchableOpacity>
             );
           })}
-        </View>
-        <Text style={styles.footerNote}>FISH_IT • BUILT FOR CURIOUS MINDS</Text>
-      </ScrollView>
+
+          <View style={styles.adSlot}>
+            <Text style={styles.adLabel}>SPONSORED</Text>
+            <Text style={styles.adTitle}>A little support keeps Fish_It growing.</Text>
+            <Text style={styles.adCopy}>Ad placement reserved. Real ads will appear after the advertising account and child-safety settings are configured.</Text>
+          </View>
+          <Text style={styles.footerNote}>FISH_IT • BUILT FOR CURIOUS MINDS</Text>
+        </ScrollView>
+      )}
+
+      {screen === "account" && (
+        <ScrollView contentContainerStyle={styles.pageContent}>
+          <Text style={styles.eyebrow}>YOUR PROFILE</Text>
+          <Text style={styles.pageTitle}>Account</Text>
+          <View style={styles.panel}>
+            <Text style={styles.profileName}>{state.username}</Text>
+            <Text style={styles.body}>{isSignedIn ? "Your account is connected. Cloud sync depends on the configured backend." : "You're learning as a guest. Your progress is saved on this phone."}</Text>
+            <View style={styles.divider} />
+            <Stat value={String(state.xp || 0)} label="XP EARNED" />
+            {isSignedIn ? <Button title="SIGN OUT" onPress={doSignOut} secondary /> : <Button title="CREATE ACCOUNT / SIGN IN" onPress={() => { setAuthMode("signin"); setNotice(""); setScreen("auth"); }} />}
+            {!isSignedIn && <Text style={styles.muted}>Guest progress stays on this device. Create an account to enable cloud sync.</Text>}
+          </View>
+          <Button title="HELP CENTER" onPress={() => setScreen("help")} secondary />
+          <Button title="COMMUNITY FORUM" onPress={() => { setScreen("forum"); refreshForum(); }} secondary />
+        </ScrollView>
+      )}
+
+      {screen === "auth" && (
+        <ScrollView contentContainerStyle={styles.pageContent}>
+          <Text style={styles.eyebrow}>FISH_IT ACCOUNT</Text>
+          <Text style={styles.pageTitle}>{authMode === "signup" ? "Create your account" : "Welcome back"}</Text>
+          <Text style={styles.body}>Keep your coding progress safe and access it when you switch devices.</Text>
+          <View style={styles.panel}>
+            {authMode === "signup" && <Field label="USERNAME" value={username} onChangeText={setUsername} placeholder="Choose a username" autoCapitalize="none" />}
+            <Field label="EMAIL" value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address" />
+            <Field label="PASSWORD" value={password} onChangeText={setPassword} placeholder="At least 8 characters" secureTextEntry />
+            <Button title={busy ? "PLEASE WAIT…" : authMode === "signup" ? "CREATE ACCOUNT" : "SIGN IN"} onPress={doAuth} disabled={busy || !isSupabaseConfigured} />
+            <Button title="CONTINUE WITH GOOGLE" onPress={doGoogle} secondary disabled={busy || !isSupabaseConfigured} />
+            {showNotice}
+            {!isSupabaseConfigured && <Text style={styles.notice}>Account service setup is not complete. Add the Supabase project keys and run supabase/schema.sql before enabling sign-in.</Text>}
+            <TouchableOpacity onPress={() => { setAuthMode(authMode === "signup" ? "signin" : "signup"); setNotice(""); }}>
+              <Text style={styles.linkText}>{authMode === "signup" ? "Already have an account? Sign in" : "New here? Create an account"}</Text>
+            </TouchableOpacity>
+          </View>
+          <Button title="CONTINUE AS GUEST" onPress={() => { setState((current) => ({ ...current, guest: true, username: "Guest learner" })); setScreen("home"); }} secondary />
+          <Text style={styles.muted}>Guest mode saves progress locally. Never share your password with anyone.</Text>
+        </ScrollView>
+      )}
+
+      {screen === "help" && (
+        <ScrollView contentContainerStyle={styles.pageContent}>
+          <Text style={styles.eyebrow}>WE'VE GOT YOUR BACK</Text>
+          <Text style={styles.pageTitle}>Help center</Text>
+          <Text style={styles.body}>Quick answers to help you keep learning.</Text>
+          {[
+            ["How do I save my progress?", "Guest progress is saved on this phone. Create an account and configure cloud sync to carry progress between devices."],
+            ["Why doesn't Run execute my code yet?", "The secure code runner is not connected yet. Fish_It will never execute untrusted code directly on your phone or an unrestricted server."],
+            ["How do streaks work?", "Complete a lesson challenge on a local calendar day. Practice again the next day to keep your streak going."],
+            ["How do I change my username or password?", "Account settings will be expanded with profile management and password recovery when the authentication backend is configured."],
+            ["How do I report something in the forum?", "Use the report action on a post. Reports should be reviewed by moderators before action is taken."]
+          ].map(([q,a]) => <View key={q} style={styles.panel}><Text style={styles.question}>{q}</Text><Text style={styles.body}>{a}</Text></View>)}
+          <View style={styles.panel}><Text style={styles.sectionTitle}>NEED MORE HELP?</Text><Text style={styles.body}>A direct support contact will be published before launch. Please do not share passwords or private information in support requests.</Text></View>
+        </ScrollView>
+      )}
+
+      {screen === "forum" && (
+        <ScrollView contentContainerStyle={styles.pageContent}>
+          <Text style={styles.eyebrow}>LEARN TOGETHER</Text>
+          <Text style={styles.pageTitle}>Community</Text>
+          <Text style={styles.body}>Ask questions, share projects, and help other learners.</Text>
+          <View style={styles.panel}>
+            <Text style={styles.sectionTitle}>START A DISCUSSION</Text>
+            <Field label="POST TITLE" value={postTitle} onChangeText={setPostTitle} placeholder="What are you working on?" autoCapitalize="sentences" />
+            <Text style={styles.fieldLabel}>TRACK</Text>
+            <View style={styles.chipWrap}>
+              {["general", ...TRACKS.map((t) => t.id)].map((track) => <TouchableOpacity key={track} onPress={() => setPostCategory(track)} style={[styles.chip, postCategory === track && styles.chipActive]}><Text style={styles.chipText}>{track}</Text></TouchableOpacity>)}
+            </View>
+            <Text style={styles.fieldLabel}>MESSAGE</Text>
+            <TextInput value={postBody} onChangeText={setPostBody} multiline placeholder="Share details. Don't include personal information." placeholderTextColor="#64715F" style={[styles.field, styles.messageField]} />
+            <Button title={busy ? "PLEASE WAIT…" : "PUBLISH POST"} onPress={publishPost} disabled={busy || !isSignedIn || postTitle.trim().length < 5 || postBody.trim().length < 10} />
+            {!isSignedIn && <Text style={styles.notice}>Sign in to publish or report community posts. You can browse only after the forum backend is configured.</Text>}
+            {showNotice}
+          </View>
+          <View style={styles.sectionHeader}><Text style={styles.sectionHeading}>RECENT DISCUSSIONS</Text><TouchableOpacity onPress={refreshForum}><Text style={styles.linkText}>REFRESH</Text></TouchableOpacity></View>
+          <View style={styles.chipWrap}>
+            {["all", "general", ...TRACKS.map((track) => track.id)].map((filter) => (
+              <TouchableOpacity key={filter} onPress={() => { setForumTrack(filter); setTimeout(() => loadForumPosts(filter).then(setPosts).catch((error) => setNotice(error.message)), 0); }} style={[styles.chip, forumTrack === filter && styles.chipActive]}><Text style={styles.chipText}>{filter}</Text></TouchableOpacity>
+            ))}
+          </View>
+          {posts.length === 0 ? <View style={styles.panel}><Text style={styles.body}>No posts loaded yet. Connect the community backend and refresh to see discussions.</Text></View> : posts.map((post) => (
+            <View key={post.id} style={styles.panel}>
+              <Text style={styles.eyebrow}>{post.track?.toUpperCase()} • {post.profiles?.username || "Learner"}</Text>
+              <Text style={styles.question}>{post.title}</Text>
+              <Text style={styles.body}>{post.body}</Text>
+              {isSignedIn && <TouchableOpacity onPress={() => askReport(post)}><Text style={styles.linkText}>REPORT POST</Text></TouchableOpacity>}
+            </View>
+          ))}
+          <View style={styles.panel}><Text style={styles.sectionTitle}>COMMUNITY RULES</Text><Text style={styles.body}>Be kind. Keep discussions about learning. Never post passwords, private contact details, or personal information. Report harmful or inappropriate content.</Text></View>
+        </ScrollView>
+      )}
+
+      <BottomNav screen={screen} setScreen={setScreen} />
     </SafeAreaView>
   );
 }
 
+function Stat({ value, label }) {
+  return <View style={styles.stat}><Text style={styles.statValue}>{value}</Text><Text style={styles.statLabel}>{label}</Text></View>;
+}
+
+function BottomNav({ screen, setScreen }) {
+  const tabs = [{ id: "home", label: "LEARN", icon: "⌂" }, { id: "forum", label: "COMMUNITY", icon: "◎" }, { id: "help", label: "HELP", icon: "?" }, { id: "account", label: "PROFILE", icon: "◉" }];
+  return <View style={styles.bottomNav}>{tabs.map((tab) => <TouchableOpacity key={tab.id} onPress={() => setScreen(tab.id)} style={styles.navItem}><Text style={[styles.navIcon, screen === tab.id && styles.green]}>{tab.icon}</Text><Text style={[styles.navLabel, screen === tab.id && styles.navLabelActive]}>{tab.label}</Text></TouchableOpacity>)}</View>;
+}
+
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: "#050805" },
-  homeContent: { padding: 22, paddingBottom: 44 },
-  header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 28, marginTop: 8 },
-  brand: { color: "#F3F8EF", fontSize: 28, fontWeight: "900", letterSpacing: 1.5 },
-  brandSmall: { color: "#F3F8EF", fontSize: 16, fontWeight: "900", letterSpacing: 1 },
+  loading: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12 },
+  topBar: { minHeight: 60, paddingHorizontal: 20, flexDirection: "row", justifyContent: "space-between", alignItems: "center", borderBottomWidth: 1, borderBottomColor: "#1A2518" },
+  brandSmall: { color: "#F3F8EF", fontSize: 19, fontWeight: "900", letterSpacing: 1.1 },
+  tagline: { color: MUTED, fontSize: 8, letterSpacing: 1.1, marginTop: 3 },
   green: { color: GREEN },
-  tagline: { color: MUTED, fontSize: 9, letterSpacing: 1.5, marginTop: 4, fontWeight: "700" },
-  lighthouseMark: { width: 48, height: 48, borderWidth: 1, borderColor: "#35502B", borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: "#101B0D" },
-  lighthouseIcon: { color: GREEN, fontSize: 31, fontWeight: "900" },
-  hero: { borderWidth: 1, borderColor: "#263923", backgroundColor: "#0B1209", borderRadius: 22, padding: 20, marginBottom: 30 },
-  eyebrow: { color: GREEN, fontSize: 10, fontWeight: "900", letterSpacing: 2 },
-  heroTitle: { color: "#F4F8F0", fontSize: 37, fontWeight: "900", lineHeight: 42, marginTop: 12 },
-  heroCopy: { color: "#AAB7A4", fontSize: 13, marginTop: 10, lineHeight: 20 },
-  progressHeader: { flexDirection: "row", justifyContent: "space-between", marginTop: 24, marginBottom: 9 },
-  progressLabel: { color: MUTED, fontSize: 9, fontWeight: "800", letterSpacing: 1.2 },
-  progressValue: { color: GREEN, fontWeight: "900", fontSize: 11 },
-  progressTrack: { height: 6, borderRadius: 6, backgroundColor: "#243021", overflow: "hidden" },
+  avatar: { width: 38, height: 38, borderRadius: 19, backgroundColor: "#1A2A13", borderWidth: 1, borderColor: "#567D36", alignItems: "center", justifyContent: "center" },
+  avatarText: { color: GREEN, fontWeight: "900", fontSize: 15 },
+  homeContent: { padding: 18, paddingBottom: 35 },
+  hero: { backgroundColor: "#0B1209", borderColor: "#2A4022", borderWidth: 1, borderRadius: 20, padding: 18, marginBottom: 24 },
+  heroTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  eyebrow: { color: GREEN, fontSize: 9, fontWeight: "900", letterSpacing: 1.7 },
+  streak: { color: "#FFD27A", fontSize: 10, fontWeight: "900" },
+  heroTitle: { color: "#F4F8F0", fontSize: 27, lineHeight: 34, fontWeight: "900", marginTop: 17 },
+  heroCopy: { color: "#AAB7A4", fontSize: 12, marginTop: 6 },
+  statsRow: { flexDirection: "row", justifyContent: "space-between", marginTop: 22, marginBottom: 18 },
+  stat: { minWidth: 72, marginBottom: 8 },
+  statValue: { color: "#F4F8F0", fontSize: 23, fontWeight: "900" },
+  statLabel: { color: MUTED, fontSize: 8, fontWeight: "800", letterSpacing: 1, marginTop: 3 },
+  progressHeader: { flexDirection: "row", justifyContent: "space-between", marginBottom: 8 },
+  progressLabel: { color: MUTED, fontSize: 9, fontWeight: "800", letterSpacing: 1 },
+  progressValue: { color: GREEN, fontSize: 10, fontWeight: "900" },
+  progressTrack: { height: 6, borderRadius: 6, backgroundColor: "#263321", overflow: "hidden" },
   progressFill: { height: 6, backgroundColor: GREEN, borderRadius: 6 },
-  progressCaption: { color: MUTED, fontSize: 10, marginTop: 8 },
-  sectionHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 14 },
-  sectionHeading: { color: "#F0F5EC", fontSize: 13, fontWeight: "900", letterSpacing: 1.3 },
-  trackCount: { color: GREEN, fontSize: 9, fontWeight: "800", letterSpacing: 1 },
-  trackGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" },
-  trackCard: { width: "48.2%", minHeight: 177, backgroundColor: "#0C110B", borderWidth: 1, borderColor: "#202D1D", borderRadius: 17, padding: 14, marginBottom: 12 },
-  trackSymbol: { width: 38, height: 38, borderWidth: 1, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: "#111A0F", marginBottom: 12 },
-  trackSymbolText: { fontSize: 13, fontWeight: "900" },
-  trackName: { color: "#F0F5EC", fontSize: 15, fontWeight: "800" },
-  trackDescription: { color: "#91A18D", fontSize: 10, lineHeight: 15, marginTop: 6, minHeight: 31 },
-  trackBottom: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 12 },
-  lessonCount: { color: GREEN, fontSize: 8, fontWeight: "900", letterSpacing: 1 },
-  arrow: { color: GREEN, fontSize: 17 },
+  sectionHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12, marginTop: 5 },
+  sectionHeading: { color: "#F0F5EC", fontSize: 12, fontWeight: "900", letterSpacing: 1.3 },
+  trackCount: { color: GREEN, fontSize: 9, fontWeight: "800" },
+  pathCard: { flexDirection: "row", alignItems: "center", padding: 13, borderWidth: 1, borderColor: "#24321F", borderRadius: 15, backgroundColor: "#0B1009", marginBottom: 10 },
+  pathIcon: { width: 43, height: 43, borderWidth: 1, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: "#111A0F", marginRight: 12 },
+  pathIconText: { fontSize: 13, fontWeight: "900" },
+  pathInfo: { flex: 1 },
+  pathTitleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  pathTitle: { color: "#F2F7EF", fontSize: 14, fontWeight: "800" },
+  pathProgress: { color: GREEN, fontSize: 10, fontWeight: "900" },
+  pathDescription: { color: MUTED, fontSize: 10, marginTop: 4 },
+  pathBar: { height: 4, backgroundColor: "#253021", borderRadius: 4, overflow: "hidden", marginTop: 9 },
+  pathBarFill: { height: 4, borderRadius: 4 },
+  pathSub: { color: "#65735F", fontSize: 7, fontWeight: "900", letterSpacing: 1, marginTop: 6 },
+  pathArrow: { color: GREEN, fontSize: 24, paddingLeft: 8 },
+  adSlot: { marginTop: 14, borderWidth: 1, borderStyle: "dashed", borderColor: "#3A4A31", backgroundColor: "#0A0F08", borderRadius: 14, padding: 15 },
+  adLabel: { color: "#7F8B79", fontSize: 8, fontWeight: "900", letterSpacing: 1.4 },
+  adTitle: { color: "#E3EBDD", fontWeight: "800", fontSize: 13, marginTop: 7 },
+  adCopy: { color: MUTED, fontSize: 10, lineHeight: 15, marginTop: 5 },
   footerNote: { color: "#52604E", textAlign: "center", fontSize: 9, letterSpacing: 1.1, marginTop: 22 },
-  topBar: { height: 56, paddingHorizontal: 20, flexDirection: "row", justifyContent: "space-between", alignItems: "center", borderBottomWidth: 1, borderBottomColor: "#1A2518" },
-  backButton: { paddingVertical: 8, paddingRight: 16 },
-  backText: { color: GREEN, fontSize: 11, fontWeight: "900", letterSpacing: 1 },
-  lessonContent: { padding: 20, paddingBottom: 48 },
-  lessonTitle: { color: "#F4F8F0", fontSize: 30, fontWeight: "900", marginTop: 10 },
-  level: { color: MUTED, fontSize: 12, marginTop: 5, marginBottom: 22 },
-  panel: { backgroundColor: "#0B1109", borderWidth: 1, borderColor: "#23321F", borderRadius: 17, padding: 16, marginBottom: 14 },
-  sectionTitle: { color: GREEN, fontSize: 10, fontWeight: "900", letterSpacing: 1.5, marginBottom: 11 },
-  body: { color: "#D3DDD0", fontSize: 14, lineHeight: 22 },
-  codeHeader: { flexDirection: "row", justifyContent: "space-between" },
-  languageTag: { color: MUTED, fontSize: 10 },
-  editor: { minHeight: 145, backgroundColor: "#050805", borderWidth: 1, borderColor: "#263723", borderRadius: 10, color: "#C9F99D", padding: 13, fontSize: 13, lineHeight: 20, fontFamily: "monospace" },
-  runButton: { backgroundColor: "#24391A", borderWidth: 1, borderColor: "#537D35", borderRadius: 10, padding: 13, alignItems: "center", marginTop: 11 },
-  runButtonText: { color: GREEN, fontSize: 11, fontWeight: "900", letterSpacing: 1 },
-  question: { color: "#F1F5ED", fontSize: 15, fontWeight: "700", lineHeight: 22, marginBottom: 13 },
+  bottomNav: { minHeight: 61, borderTopWidth: 1, borderTopColor: "#1B2718", backgroundColor: "#080D07", flexDirection: "row", justifyContent: "space-around", alignItems: "center", paddingBottom: 4 },
+  navItem: { alignItems: "center", justifyContent: "center", minWidth: 65, paddingVertical: 7 },
+  navIcon: { color: MUTED, fontSize: 17, fontWeight: "900" },
+  navLabel: { color: "#71806B", fontSize: 7, fontWeight: "900", letterSpacing: 0.8, marginTop: 3 },
+  navLabelActive: { color: GREEN },
+  topBarSpacer: { height: 1 },
+  lessonContent: { padding: 18, paddingBottom: 35 },
+  backText: { color: GREEN, fontSize: 10, fontWeight: "900", letterSpacing: 1 },
+  xpPill: { color: "#FFD27A", fontSize: 10, fontWeight: "900" },
+  lessonTitle: { color: "#F4F8F0", fontSize: 29, fontWeight: "900", marginTop: 10, marginBottom: 14 },
+  lessonProgress: { height: 6, borderRadius: 6, backgroundColor: "#243021", overflow: "hidden", marginBottom: 18 },
+  lessonProgressFill: { height: 6, backgroundColor: GREEN },
+  panel: { backgroundColor: "#0B1109", borderWidth: 1, borderColor: "#23321F", borderRadius: 16, padding: 15, marginBottom: 12 },
+  sectionTitle: { color: GREEN, fontSize: 9, fontWeight: "900", letterSpacing: 1.5, marginBottom: 10 },
+  body: { color: "#D3DDD0", fontSize: 13, lineHeight: 21 },
+  editor: { minHeight: 130, backgroundColor: "#050805", borderWidth: 1, borderColor: "#263723", borderRadius: 10, color: "#C9F99D", padding: 12, fontSize: 12, lineHeight: 19, fontFamily: "monospace" },
+  question: { color: "#F1F5ED", fontSize: 14, fontWeight: "800", lineHeight: 21, marginBottom: 12 },
   option: { flexDirection: "row", alignItems: "center", padding: 12, borderWidth: 1, borderColor: "#263322", borderRadius: 10, marginBottom: 8, backgroundColor: "#080D07" },
   optionActive: { borderColor: GREEN, backgroundColor: "#14200F" },
-  optionLetter: { color: MUTED, fontSize: 11, fontWeight: "900", width: 25 },
+  optionLetter: { color: GREEN, fontSize: 11, fontWeight: "900", width: 25 },
   optionText: { color: "#D6E0D2", fontSize: 12, flex: 1 },
-  primaryButton: { backgroundColor: GREEN, borderRadius: 10, padding: 14, alignItems: "center", marginTop: 8 },
-  primaryButtonText: { color: "#091006", fontSize: 11, fontWeight: "900", letterSpacing: 1 },
-  successText: { color: GREEN, fontSize: 12, lineHeight: 19, marginTop: 12 },
-  noticeText: { color: "#F2C77B", fontSize: 12, lineHeight: 19, marginTop: 12 },
+  button: { backgroundColor: GREEN, borderRadius: 10, padding: 13, alignItems: "center", marginTop: 10 },
+  buttonSecondary: { backgroundColor: "#172313", borderWidth: 1, borderColor: "#405B30" },
+  buttonText: { color: "#091006", fontSize: 10, fontWeight: "900", letterSpacing: 1 },
+  buttonTextSecondary: { color: GREEN },
+  disabled: { opacity: 0.4 },
+  success: { color: GREEN, fontSize: 12, lineHeight: 19, marginTop: 10 },
+  notice: { color: "#F2C77B", fontSize: 11, lineHeight: 18, marginTop: 10 },
+  pageContent: { padding: 20, paddingBottom: 35 },
+  pageTitle: { color: "#F4F8F0", fontSize: 30, fontWeight: "900", marginTop: 8, marginBottom: 10 },
+  profileName: { color: "#F4F8F0", fontSize: 21, fontWeight: "900", marginBottom: 8 },
+  divider: { height: 1, backgroundColor: "#263322", marginVertical: 15 },
+  muted: { color: MUTED, fontSize: 10, lineHeight: 16, marginTop: 12 },
+  fieldWrap: { marginBottom: 12 },
+  fieldLabel: { color: GREEN, fontSize: 9, fontWeight: "900", letterSpacing: 1.2, marginBottom: 7, marginTop: 5 },
+  field: { backgroundColor: "#050805", borderWidth: 1, borderColor: "#2B3A26", borderRadius: 10, color: "#F0F5EC", padding: 12, fontSize: 13 },
+  messageField: { minHeight: 105, textAlignVertical: "top" },
+  linkText: { color: GREEN, fontSize: 10, fontWeight: "900", textAlign: "center", marginTop: 16 },
+  noticeText: { color: "#F2C77B", fontSize: 11, lineHeight: 18, marginTop: 10 },
+  chipWrap: { flexDirection: "row", flexWrap: "wrap", marginBottom: 10 },
+  chip: { borderWidth: 1, borderColor: "#2C3B27", borderRadius: 20, paddingVertical: 7, paddingHorizontal: 10, marginRight: 6, marginBottom: 7 },
+  chipActive: { borderColor: GREEN, backgroundColor: "#1A2A13" },
+  chipText: { color: "#C9D5C4", fontSize: 9, fontWeight: "700" }
 });
