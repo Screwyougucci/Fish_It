@@ -12,6 +12,7 @@ create table if not exists public.user_progress (
   completed_lessons jsonb not null default '{}'::jsonb,
   current_streak integer not null default 0 check (current_streak >= 0),
   longest_streak integer not null default 0 check (longest_streak >= 0),
+  xp integer not null default 0 check (xp >= 0),
   last_active_date date,
   updated_at timestamptz not null default now()
 );
