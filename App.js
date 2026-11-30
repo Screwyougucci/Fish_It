@@ -6,6 +6,7 @@ import {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { TRACKS, LESSONS } from "./src/lessons/lessons";
 import LearningPath from "./src/components/LearningPath";
+import StreakCalendar from "./src/components/StreakCalendar";
 import { checkCodeLesson, checkQuiz } from "./src/engine/checker";
 import { recordLearningDay } from "./src/engine/streaks";
 import { isSupabaseConfigured, supabase } from "./src/services/supabase";
@@ -309,6 +310,7 @@ export default function App() {
               <Stat value={String(completedCount)} label="LESSONS" />
               <Stat value={String(state.streak?.longestStreak || 0)} label="BEST STREAK" />
             </View>
+            <StreakCalendar activityDates={state.streak?.activityDates || []} />
             <View style={styles.progressHeader}><Text style={styles.progressLabel}>OVERALL PROGRESS</Text><Text style={styles.progressValue}>{progress}%</Text></View>
             <View style={styles.progressTrack}><View style={[styles.progressFill, { width: progress + "%" }]} /></View>
           </View>
