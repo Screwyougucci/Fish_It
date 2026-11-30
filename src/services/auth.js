@@ -36,6 +36,14 @@ export async function signInWithEmail({ email, password }) {
   return data;
 }
 
+async function ensureProfile(user) {
+  if (!user?.id) return;
+  const requested = user.user_metadata?.username || user.email?.split("@")[0] || "learner";
+  const safe = requested.toLowerCase().replace(/[^a-z0-9_]/g, "_").slice(0, 14) || "learner";
+  const username = safe + "_" + user.id.slice(0, 4);
+  const { error } = await supabase.from("profiles").upsert({ id: user.id, username }, { onConflict: "id", ignoreDuplicates: true });
+  if (error) throw error;
+}
 export async function signInWithGoogle() {
   requireBackend();
   const redirectTo = Linking.createURL("auth/callback");
@@ -54,6 +62,7 @@ export async function signInWithGoogle() {
   if (params.code) {
     const { data, error: exchangeError } = await supabase.auth.exchangeCodeForSession(String(params.code));
     if (exchangeError) throw exchangeError;
+    await ensureProfile(data.user);
     return data;
   }
   const access_token = params.access_token;
@@ -63,6 +72,7 @@ export async function signInWithGoogle() {
   }
   const { data, error: sessionError } = await supabase.auth.setSession({ access_token: String(access_token), refresh_token: String(refresh_token) });
   if (sessionError) throw sessionError;
+  await ensureProfile(data.user);
   return data;
 }
 
