@@ -222,6 +222,18 @@ export default function App() {
     finally { setBusy(false); }
   };
 
+  const askReport = (post) => {
+    Alert.alert("Report this post", "Send this post to the moderation queue for review?", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Report", style: "destructive", onPress: async () => {
+        try {
+          await reportForumPost(post.id, "Community guidelines concern");
+          setNotice("Report submitted for moderator review.");
+        } catch (error) { setNotice(error.message); }
+      }}
+    ]);
+  };
+
   const showNotice = notice ? <Text style={styles.notice}>{notice}</Text> : null;
 
   if (!loaded) {
@@ -402,12 +414,17 @@ export default function App() {
             {showNotice}
           </View>
           <View style={styles.sectionHeader}><Text style={styles.sectionHeading}>RECENT DISCUSSIONS</Text><TouchableOpacity onPress={refreshForum}><Text style={styles.linkText}>REFRESH</Text></TouchableOpacity></View>
+          <View style={styles.chipWrap}>
+            {["all", "general", ...TRACKS.map((track) => track.id)].map((filter) => (
+              <TouchableOpacity key={filter} onPress={() => { setForumTrack(filter); setTimeout(() => loadForumPosts(filter).then(setPosts).catch((error) => setNotice(error.message)), 0); }} style={[styles.chip, forumTrack === filter && styles.chipActive]}><Text style={styles.chipText}>{filter}</Text></TouchableOpacity>
+            ))}
+          </View>
           {posts.length === 0 ? <View style={styles.panel}><Text style={styles.body}>No posts loaded yet. Connect the community backend and refresh to see discussions.</Text></View> : posts.map((post) => (
             <View key={post.id} style={styles.panel}>
               <Text style={styles.eyebrow}>{post.track?.toUpperCase()} • {post.profiles?.username || "Learner"}</Text>
               <Text style={styles.question}>{post.title}</Text>
               <Text style={styles.body}>{post.body}</Text>
-              {isSignedIn && <TouchableOpacity onPress={() => Alert.prompt ? Alert.prompt("Report post", "Why are you reporting this post?", async (reason) => { try { await reportForumPost(post.id, reason || "Community guidelines concern"); setNotice("Report submitted for review."); } catch (e) { setNotice(e.message); } }) : Alert.alert("Report post", "Reporting is available in the connected forum service.")}><Text style={styles.linkText}>REPORT POST</Text></TouchableOpacity>}
+              {isSignedIn && <TouchableOpacity onPress={() => askReport(post)}><Text style={styles.linkText}>REPORT POST</Text></TouchableOpacity>}
             </View>
           ))}
           <View style={styles.panel}><Text style={styles.sectionTitle}>COMMUNITY RULES</Text><Text style={styles.body}>Be kind. Keep discussions about learning. Never post passwords, private contact details, or personal information. Report harmful or inappropriate content.</Text></View>
