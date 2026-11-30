@@ -181,6 +181,7 @@ export default function App() {
       if (authMode === "signup") {
         const result = await registerWithEmail({ username, email, password });
         setNotice(result.session ? "Account created! You're signed in." : "Check your email to confirm your account, then sign in.");
+        if (result.session) setScreen("home");
       } else {
         await signInWithEmail({ email, password });
         setNotice("Welcome back!");
