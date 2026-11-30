@@ -45,3 +45,22 @@ test("surfaces runner errors", async () => {
   assert.equal(result.status, "runtime_error");
   assert.match(result.message, /SyntaxError/);
 });
+
+import { TRACKS, LESSONS } from "../lessons/lessons.js";
+
+test("all eight tracks have at least one valid beginner lesson", () => {
+  assert.equal(TRACKS.length, 8);
+  for (const track of TRACKS) {
+    assert.ok(Array.isArray(LESSONS[track.id]), `Missing lessons for ${track.id}`);
+    assert.ok(LESSONS[track.id].length > 0, `No lessons for ${track.id}`);
+    for (const lesson of LESSONS[track.id]) {
+      assert.ok(lesson.title);
+      assert.ok(lesson.explanation);
+      assert.ok(lesson.task);
+      assert.ok(lesson.starterCode);
+      assert.ok(lesson.quiz?.question);
+      assert.equal(lesson.quiz.options.length, 4);
+      assert.ok(lesson.quiz.answer >= 0 && lesson.quiz.answer < 4);
+    }
+  }
+});
