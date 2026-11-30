@@ -5,6 +5,7 @@ import {
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { TRACKS, LESSONS } from "./src/lessons/lessons";
+import LearningPath from "./src/components/LearningPath";
 import { checkCodeLesson, checkQuiz } from "./src/engine/checker";
 import { recordLearningDay } from "./src/engine/streaks";
 import { isSupabaseConfigured, supabase } from "./src/services/supabase";
@@ -108,8 +109,15 @@ export default function App() {
 
   const openTrack = (track) => {
     setSelectedTrack(track);
-    setLessonIndex(0);
-    setCode(LESSONS[track.id]?.[0]?.starterCode || "");
+    setScreen("path");
+  };
+
+  const openLesson = (index) => {
+    const nextLesson = (LESSONS[selectedTrack.id] || [])[index];
+    const previous = (LESSONS[selectedTrack.id] || [])[index - 1];
+    if (!nextLesson || (previous && !state.completed?.[previous.id])) return;
+    setLessonIndex(index);
+    setCode(nextLesson.starterCode || "");
     setSelectedAnswer(null);
     setQuizResult(null);
     setCodeResult(null);
@@ -194,12 +202,16 @@ export default function App() {
     return <SafeAreaView style={styles.safe}><View style={styles.loading}><ActivityIndicator color={GREEN} /><Text style={styles.muted}>Loading your learning journey…</Text></View></SafeAreaView>;
   }
 
+  if (screen === "path" && selectedTrack) {
+    return <LearningPath track={selectedTrack} lessons={LESSONS[selectedTrack.id] || []} completed={state.completed} xp={state.xp || 0} onOpen={openLesson} onBack={() => setScreen("home")} />;
+  }
+
   if (screen === "lesson" && selectedTrack && lesson) {
     return (
       <SafeAreaView style={styles.safe}>
         <StatusBar barStyle="light-content" />
         <View style={styles.topBar}>
-          <TouchableOpacity onPress={() => setScreen("home")}><Text style={styles.backText}>‹  PATH</Text></TouchableOpacity>
+          <TouchableOpacity onPress={() => setScreen("path")}><Text style={styles.backText}>‹  PATH</Text></TouchableOpacity>
           <Text style={styles.brandSmall}>FISH<Text style={styles.green}>_IT</Text></Text>
           <Text style={styles.xpPill}>⚡ {state.xp} XP</Text>
         </View>
