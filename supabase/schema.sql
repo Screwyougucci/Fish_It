@@ -19,7 +19,7 @@ create table if not exists public.user_progress (
 
 create table if not exists public.forum_posts (
   id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references auth.users(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
   title text not null check (char_length(title) between 5 and 100),
   body text not null check (char_length(body) between 10 and 5000),
   track text not null default 'general' check (track in ('general','python','html','css','javascript','go','ruby','rust','cybersecurity')),
