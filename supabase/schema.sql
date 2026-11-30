@@ -14,6 +14,7 @@ create table if not exists public.user_progress (
   longest_streak integer not null default 0 check (longest_streak >= 0),
   xp integer not null default 0 check (xp >= 0),
   last_active_date date,
+  activity_dates jsonb not null default '[]'::jsonb,
   updated_at timestamptz not null default now()
 );
 
