@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput,
   TouchableOpacity, View
@@ -17,6 +18,25 @@ export default function App() {
   const [quizResult, setQuizResult] = useState(null);
   const [codeResult, setCodeResult] = useState(null);
   const [completed, setCompleted] = useState({});
+  const [progressLoaded, setProgressLoaded] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem("fish-it-progress")
+      .then((saved) => {
+        if (active && saved) setCompleted(JSON.parse(saved));
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setProgressLoaded(true);
+      });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!progressLoaded) return;
+    AsyncStorage.setItem("fish-it-progress", JSON.stringify(completed)).catch(() => {});
+  }, [completed, progressLoaded]);
 
   const lessons = selectedTrack ? (LESSONS[selectedTrack.id] || []) : [];
   const lesson = lessons[lessonIndex];
@@ -123,7 +143,7 @@ export default function App() {
               <Text style={quizResult.ok ? styles.successText : styles.noticeText}>{quizResult.message}</Text>
             )}
           </View>
-          <Text style={styles.footerNote}>Your progress is currently saved for this app session.</Text>
+          <Text style={styles.footerNote}>Your progress is saved on this device.</Text>
         </ScrollView>
       </SafeAreaView>
     );
