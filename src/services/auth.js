@@ -51,17 +51,19 @@ export async function signInWithGoogle() {
   }
   const parsed = Linking.parse(result.url);
   const params = parsed.queryParams || {};
+  if (params.code) {
+    const { data, error: exchangeError } = await supabase.auth.exchangeCodeForSession(String(params.code));
+    if (exchangeError) throw exchangeError;
+    return data;
+  }
   const access_token = params.access_token;
   const refresh_token = params.refresh_token;
   if (!access_token || !refresh_token) {
     throw new Error("Sign-in callback did not contain a session. Check the Supabase redirect URL configuration.");
   }
-  const { data: sessionData, error: sessionError } = await supabase.auth.setSession({
-    access_token: String(access_token),
-    refresh_token: String(refresh_token)
-  });
+  const { data, error: sessionError } = await supabase.auth.setSession({ access_token: String(access_token), refresh_token: String(refresh_token) });
   if (sessionError) throw sessionError;
-  return sessionData;
+  return data;
 }
 
 export async function signOut() {
