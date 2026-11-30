@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "Fish_It",
+    "slug": "fish-it",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#050805",
+    "splash": {
+      "backgroundColor": "#050805"
+    },
+    "android": {
+      "package": "com.screwyougucci.fishit",
+      "adaptiveIcon": {
+        "backgroundColor": "#050805"
+      }
+    },
+    "ios": {
+      "bundleIdentifier": "com.screwyougucci.fishit"
+    }
+  }
+}
