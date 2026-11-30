@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useState } from "react";
 import {
   SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput,
   TouchableOpacity, View
@@ -32,11 +32,7 @@ export default function App() {
     setCodeResult(null);
   };
 
-  const resetLessonState = () => {
-    setSelectedAnswer(null);
-    setQuizResult(null);
-    setCodeResult(null);
-  };
+
 
   const submitQuiz = () => {
     const result = checkQuiz(selectedAnswer, lesson.quiz);
