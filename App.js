@@ -11,6 +11,7 @@ import { recordLearningDay } from "./src/engine/streaks";
 import { isSupabaseConfigured, supabase } from "./src/services/supabase";
 import { registerWithEmail, signInWithEmail, signInWithGoogle, signOut } from "./src/services/auth";
 import { createForumPost, loadForumPosts, reportForumPost } from "./src/services/community";
+import { loadCloudProgress, saveCloudProgress } from "./src/services/progressSync";
 
 const GREEN = "#A7FF35";
 const MUTED = "#91A18D";
@@ -57,6 +58,7 @@ export default function App() {
   });
   const [loaded, setLoaded] = useState(false);
   const [authSession, setAuthSession] = useState(null);
+  const [cloudUserId, setCloudUserId] = useState(null);
   const [authMode, setAuthMode] = useState("signin");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -99,6 +101,30 @@ export default function App() {
     });
     return () => { active = false; listener.subscription.unsubscribe(); };
   }, []);
+
+  useEffect(() => {
+    const userId = authSession?.user?.id;
+    if (!loaded || !userId) { setCloudUserId(null); return; }
+    let active = true;
+    setCloudUserId(null);
+    loadCloudProgress(userId).then((cloud) => {
+      if (!active || !cloud) return;
+      setState((current) => ({
+        ...current,
+        completed: { ...(current.completed || {}), ...(cloud.completed || {}) },
+        xp: Math.max(current.xp || 0, cloud.xp || 0),
+        streak: (cloud.streak?.lastActiveDate || "") > (current.streak?.lastActiveDate || "") ? cloud.streak : (current.streak || cloud.streak)
+      }));
+    }).catch((error) => {
+      if (active) setNotice("Cloud progress could not be loaded: " + error.message);
+    }).finally(() => { if (active) setCloudUserId(userId); });
+    return () => { active = false; };
+  }, [authSession?.user?.id, loaded]);
+
+  useEffect(() => {
+    if (!cloudUserId || cloudUserId !== authSession?.user?.id) return;
+    saveCloudProgress(cloudUserId, state).catch((error) => setNotice("Cloud progress could not be saved: " + error.message));
+  }, [state, cloudUserId, authSession?.user?.id]);
 
   const lessons = selectedTrack ? (LESSONS[selectedTrack.id] || []) : [];
   const lesson = lessons[lessonIndex];
