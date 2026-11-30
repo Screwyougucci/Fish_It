@@ -70,10 +70,10 @@ export async function signInWithGoogle() {
   if (!access_token || !refresh_token) {
     throw new Error("Sign-in callback did not contain a session. Check the Supabase redirect URL configuration.");
   }
-  const { data, error: sessionError } = await supabase.auth.setSession({ access_token: String(access_token), refresh_token: String(refresh_token) });
+  const { data: sessionData, error: sessionError } = await supabase.auth.setSession({ access_token: String(access_token), refresh_token: String(refresh_token) });
   if (sessionError) throw sessionError;
-  await ensureProfile(data.user);
-  return data;
+  await ensureProfile(sessionData.user);
+  return sessionData;
 }
 
 export async function signOut() {
