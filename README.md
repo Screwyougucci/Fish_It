@@ -4,16 +4,20 @@ Fish_It is a beginner-friendly coding education app built with React Native and 
 
 ## Current app features
 
-- Eight learning tracks: Python, HTML, CSS, JavaScript, Go, Ruby, Rust, and Cybersecurity
+- Eight language and technical tracks: Python, HTML, CSS, JavaScript, Go, Ruby, Rust, and Cybersecurity
+- Five career programs: Developer Foundations, Frontend, Backend, Mobile Apps, and Full Stack
 - Three progressive beginner lessons per track
-- Guided course paths with sequential lesson unlocking
+- Guided course paths with sequential lesson unlocking, staged skill progression, and capstone projects
+- Career programs that progress from absolute beginner concepts to portfolio-ready builds
+- Personal project workspace: create, edit, delete, track status, list technologies, and save project notes or code
 - Editable starter-code area and quiz feedback
 - XP rewards and daily streak tracking
-- Guest mode with progress saved locally on the device
+- Guest mode with progress and personal projects saved locally on the device
+- Signed-in project cloud sync with per-user row-level security
 - Supabase email/password accounts and Google OAuth integration
 - Cloud progress synchronization for signed-in learners
 - Help center and community forum UI
-- Forum topic filtering, pending-post moderation, and user-submitted reports
+- Forum topic filtering, immediate publishing for ordinary posts, automatic safety filters that hold suspicious posts for moderator review, and user-submitted reports
 - Google AdMob banner integration using Google's official test ad units during development
 - Dark black and toxic-green visual theme
 
@@ -32,7 +36,7 @@ This project includes native AdMob code, so **Expo Go is not supported**. Build 
 ## Backend setup (Supabase)
 
 1. Create a Supabase project.
-2. Run the SQL in `supabase/schema.sql` using the Supabase SQL Editor.
+2. Run the complete, rerunnable SQL in `supabase/schema.sql` using the Supabase SQL Editor. This creates the private `user_projects` table and updates forum publishing/filter policies.
 3. Copy `.env.example` to `.env` and fill in the project URL and anon/public key. Before testing AdMob, explicitly set `EXPO_PUBLIC_ADS_AUDIENCE=children` or `EXPO_PUBLIC_ADS_AUDIENCE=general` only after deciding the app's intended audience; ads remain disabled while this is unset.
 4. Enable Email authentication in Supabase.
 5. Enable Google as an OAuth provider and configure the Google client credentials in Supabase.
@@ -51,7 +55,7 @@ The next backend milestone is an isolated runner with per-language containers, s
 
 ## Forum and moderation
 
-The forum uses Supabase tables with Row Level Security. Signed-in learners can submit posts, but all new posts are stored as `pending` and are hidden from the public forum until a moderator approves them. Authors can see their own pending posts. Reports are stored for moderator review. Moderator access is controlled by the trusted Supabase `app_metadata.role = moderator` claim; never grant this role from client-editable user metadata. To review content, assign the moderator claim through trusted server/admin tooling; moderators can then approve, reject, or remove posts in the app's Community screen. Moderator staffing, automated abuse controls, and a formal appeal workflow are still required before public launch.
+The forum uses Supabase tables with Row Level Security. Signed-in learners can submit posts, but ordinary posts publish immediately. Basic filters hold posts that appear to contain personal contact details, exposed secrets, excessive links, or obvious spam in a `pending` queue. Learners can report any published post, and moderators can review held posts and reports, then publish, reject, or remove content. These pattern-based checks are a first safety layer, not a complete moderation system; manual reporting and active moderator coverage are still necessary. Moderator access is controlled by the trusted Supabase `app_metadata.role = moderator` claim; never grant this role from client-editable user metadata. To review content, assign the moderator claim through trusted server/admin tooling; moderators can then approve, reject, or remove posts in the app's Community screen. Moderator staffing, automated abuse controls, and a formal appeal workflow are still required before public launch.
 
 ## Ads and subscriptions
 
@@ -66,7 +70,8 @@ The planned Pro subscription and daily free limits are not implemented yet.
 - The in-app moderator queue is available only to trusted accounts with `app_metadata.role = moderator`; role assignment is a manual Supabase admin task.
 - Streak calendar visualization and reminder notifications are not implemented.
 - Ads, subscriptions, purchase validation, and daily lesson limits are not implemented.
-- The current lesson curriculum is an initial beginner sequence, not a complete course.
+- Career paths are a structured first curriculum, not yet a complete professional certification or a substitute for building many real projects.
+- The code runner is not connected, so code snippets can be saved in projects but cannot be safely executed inside Fish_It yet.
 - Apple/Google store release configuration and privacy/legal documents are still required.
 
 ## Tests
@@ -81,10 +86,14 @@ GitHub Actions runs the unit tests and checks an Android Expo bundle on pushes a
 
 - `App.js` — app navigation, learning screens, accounts, help, and forum UI
 - `src/components/LearningPath.js` — guided lesson path component
-- `src/lessons/lessons.js` — tracks and lesson content
+- `src/lessons/lessons.js` — language tracks and lesson content
+- `src/lessons/careerPaths.js` — staged developer career programs
 - `src/engine/checker.js` — lesson and quiz checking
 - `src/engine/streaks.js` — local-day streak calculation
 - `src/services/auth.js` — Supabase email and Google authentication
 - `src/services/progressSync.js` — cloud progress synchronization
-- `src/services/community.js` — forum operations and reporting
+- `src/services/community.js` — forum operations, filters, and reporting
+- `src/services/projects.js` — per-user cloud project storage
+- `src/engine/projects.js` — project validation and IDs
+- `src/engine/forumFilters.js` — automatic forum safety filters
 - `supabase/schema.sql` — database schema and Row Level Security policies
