@@ -22,3 +22,11 @@ export function validateProject(project) {
   if (!PROJECT_STATUSES.includes(project?.status)) return { ok: false, message: "Choose a valid project status." };
   return { ok: true };
 }
+
+export function visibleProjectsForUser(projects, userId) {
+  if (!Array.isArray(projects)) return [];
+  return projects.filter((project) => {
+    if (project.ownerId) return Boolean(userId) && project.ownerId === userId;
+    return !userId;
+  });
+}
