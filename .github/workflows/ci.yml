@@ -1,5 +1,9 @@
 name: Fish_It CI
 
+concurrency:
+  group: fish-it-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [main, "feature/**"]
