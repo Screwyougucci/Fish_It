@@ -48,6 +48,8 @@ alter table public.forum_posts add column if not exists status text not null def
 alter table public.forum_posts add column if not exists moderation_note text;
 alter table public.forum_posts add column if not exists reviewed_by uuid references public.profiles(id);
 alter table public.forum_posts add column if not exists reviewed_at timestamptz;
+alter table public.forum_posts drop constraint if exists forum_posts_track_check;
+alter table public.forum_posts add constraint forum_posts_track_check check (track in ('general','python','html','css','javascript','go','ruby','rust','cybersecurity','frontend','backend','mobile-apps','full-stack'));
 alter table public.forum_posts alter column status set default 'published';
 alter table public.forum_posts drop constraint if exists forum_posts_status_check;
 update public.forum_posts set status = 'published' where status = 'approved';
