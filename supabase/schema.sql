@@ -37,7 +37,7 @@ create table if not exists public.forum_posts (
   user_id uuid not null references public.profiles(id) on delete cascade,
   title text not null check (char_length(title) between 5 and 100),
   body text not null check (char_length(body) between 10 and 5000),
-  track text not null default 'general' check (track in ('general','python','html','css','javascript','go','ruby','rust','cybersecurity','frontend','backend','mobile-apps','full-stack')),
+  track text not null default 'general' check (track in ('general','python','html','css','javascript','go','ruby','rust','cybersecurity','developer-foundations','frontend','backend','mobile-apps','full-stack')),
   status text not null default 'published',
   moderation_note text,
   reviewed_by uuid references public.profiles(id),
