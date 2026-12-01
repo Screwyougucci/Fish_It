@@ -142,14 +142,17 @@ export default function App() {
     let active = true;
     loadUserProjects(userId).then(async (remoteProjects) => {
       if (!active) return;
-      const remoteIds = new Set(remoteProjects.map((project) => project.id));
-      const localOnly = (state.projects || []).filter((project) => !remoteIds.has(project.id));
-      const merged = [...remoteProjects, ...localOnly];
+      const remoteWithOwner = remoteProjects.map((project) => ({ ...project, ownerId: userId }));
+      const remoteIds = new Set(remoteWithOwner.map((project) => project.id));
+      const availableLocal = (state.projects || []).filter((project) => !project.ownerId || project.ownerId === userId);
+      const localOnly = availableLocal.filter((project) => !remoteIds.has(project.id));
+      const merged = [...remoteWithOwner, ...localOnly.map((project) => ({ ...project, ownerId: userId }))];
       setState((current) => {
         const latest = current.projects || [];
         const ids = new Set(merged.map((project) => project.id));
-        const latestLocal = latest.filter((project) => !ids.has(project.id));
-        return { ...current, projects: [...merged, ...latestLocal] };
+        const otherAccounts = latest.filter((project) => project.ownerId && project.ownerId !== userId);
+        const latestLocal = latest.filter((project) => !project.ownerId && !ids.has(project.id));
+        return { ...current, projects: [...merged, ...latestLocal, ...otherAccounts] };
       });
       if (localOnly.length) await saveUserProjects(userId, localOnly);
     }).catch((error) => {
@@ -171,6 +174,7 @@ export default function App() {
   const progress = Math.round((completedCount / Math.max(totalLessons, 1)) * 100);
   const isSignedIn = Boolean(authSession?.user);
   const isModerator = canModerate(authSession?.user);
+  const visibleProjects = (state.projects || []).filter((project) => !project.ownerId ? !isSignedIn : project.ownerId === authSession?.user?.id);
 
   const openTrack = (track) => {
     setSelectedTrack(track);
@@ -320,6 +324,7 @@ export default function App() {
   const saveProject = async () => {
     const project = {
       id: editingProjectId || createProjectId(),
+      ownerId: isSignedIn ? authSession.user.id : null,
       title: projectTitle.trim(),
       description: projectDescription.trim(),
       category: projectCategory,
@@ -332,16 +337,19 @@ export default function App() {
     const validation = validateProject(project);
     if (!validation.ok) { setNotice(validation.message); return; }
     setBusy(true); setNotice("");
+    setState((current) => ({
+      ...current,
+      projects: [project, ...(current.projects || []).filter((item) => item.id !== project.id)]
+    }));
+    setScreen("projects");
+    setNotice(isSignedIn ? "Project saved on this device. Syncing to your account…" : "Project saved on this device.");
     try {
-      if (isSignedIn) await saveUserProjects(authSession.user.id, [project]);
-      setState((current) => ({
-        ...current,
-        projects: [project, ...(current.projects || []).filter((item) => item.id !== project.id)]
-      }));
-      setScreen("projects");
-      setNotice("Project saved.");
+      if (isSignedIn) {
+        await saveUserProjects(authSession.user.id, [project]);
+        setNotice("Project saved and synced to your account.");
+      }
     } catch (error) {
-      setNotice("Project could not be saved: " + error.message);
+      setNotice("Project is saved on this device, but cloud sync failed: " + error.message);
     } finally { setBusy(false); }
   };
 
@@ -511,7 +519,7 @@ export default function App() {
             <TouchableOpacity onPress={() => setScreen("projects")}><Text style={styles.linkText}>OPEN MY PROJECTS</Text></TouchableOpacity>
           </View>
           <View style={styles.panel}>
-            <Text style={styles.question}>{(state.projects || []).length} personal projects saved</Text>
+            <Text style={styles.question}>{visibleProjects.length} personal projects saved</Text>
             <Text style={styles.body}>Build websites, apps, APIs, games, and full-stack products as you learn.</Text>
             <Button title="＋  CREATE A PROJECT" onPress={startNewProject} />
           </View>
@@ -532,19 +540,19 @@ export default function App() {
           <Text style={styles.body}>Your own websites, mobile apps, APIs, games, and experiments. Start small, keep improving, and build a portfolio.</Text>
           <View style={styles.panel}>
             <View style={styles.pathTitleRow}>
-              <View><Text style={styles.statValue}>{(state.projects || []).length}</Text><Text style={styles.statLabel}>SAVED PROJECTS</Text></View>
-              <View><Text style={styles.statValue}>{(state.projects || []).filter((item) => item.status === "completed").length}</Text><Text style={styles.statLabel}>COMPLETED</Text></View>
-              <View><Text style={styles.statValue}>{(state.projects || []).filter((item) => item.status === "in_progress").length}</Text><Text style={styles.statLabel}>IN PROGRESS</Text></View>
+              <View><Text style={styles.statValue}>{visibleProjects.length}</Text><Text style={styles.statLabel}>SAVED PROJECTS</Text></View>
+              <View><Text style={styles.statValue}>{visibleProjects.filter((item) => item.status === "completed").length}</Text><Text style={styles.statLabel}>COMPLETED</Text></View>
+              <View><Text style={styles.statValue}>{visibleProjects.filter((item) => item.status === "in_progress").length}</Text><Text style={styles.statLabel}>IN PROGRESS</Text></View>
             </View>
             <Button title="＋  NEW PROJECT" onPress={startNewProject} />
           </View>
-          {(state.projects || []).length === 0 ? (
+          {visibleProjects.length === 0 ? (
             <View style={styles.panel}>
               <Text style={styles.question}>Your workspace is ready.</Text>
               <Text style={styles.body}>Create your first project, or finish a career-path capstone and turn its brief into a project automatically.</Text>
               <Button title="CREATE MY FIRST PROJECT" onPress={startNewProject} />
             </View>
-          ) : (state.projects || []).map((project) => (
+          ) : visibleProjects.map((project) => (
             <View key={project.id} style={styles.panel}>
               <View style={styles.pathTitleRow}>
                 <Text style={styles.question}>{project.title}</Text>
