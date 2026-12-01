@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { SafeAreaView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { TestIds, useInterstitialAd, useRewardedAd } from "react-native-google-mobile-ads";
+import { useInterstitialAd, useRewardedAd } from "react-native-google-mobile-ads";
 import { AD_UNIT_IDS, initializeAdsAfterConsent } from "../services/ads";
 
 const GREEN = "#A7FF35";
@@ -11,18 +11,16 @@ export default function LessonComplete({ trackName, lessonTitle, xp, canEarnRewa
   const [adNote, setAdNote] = useState("");
   const interstitialShown = useRef(false);
   const rewardGranted = useRef(false);
-  const interstitialId = AD_UNIT_IDS.interstitial || TestIds.INTERSTITIAL;
-  const rewardedId = AD_UNIT_IDS.rewarded || TestIds.REWARDED;
-  const interstitial = useInterstitialAd(interstitialId, { requestNonPersonalizedAdsOnly: true });
-  const rewarded = useRewardedAd(rewardedId, { requestNonPersonalizedAdsOnly: true });
+  const interstitial = useInterstitialAd(AD_UNIT_IDS.interstitial || null, { requestNonPersonalizedAdsOnly: true });
+  const rewarded = useRewardedAd(AD_UNIT_IDS.rewarded || null, { requestNonPersonalizedAdsOnly: true });
 
   useEffect(() => {
     let active = true;
     initializeAdsAfterConsent().then(() => {
       if (!active) return;
       setAdsReady(true);
-      interstitial.load();
-      rewarded.load();
+      if (AD_UNIT_IDS.interstitial) interstitial.load();
+      if (AD_UNIT_IDS.rewarded) rewarded.load();
     }).catch(() => {
       if (active) setAdNote("Ads are currently unavailable. You can continue learning.");
     });
@@ -32,7 +30,12 @@ export default function LessonComplete({ trackName, lessonTitle, xp, canEarnRewa
   useEffect(() => {
     if (adsReady && interstitial.isLoaded && !interstitialShown.current) {
       interstitialShown.current = true;
-      interstitial.show();
+      try {
+        const showing = interstitial.show();
+        if (showing?.catch) showing.catch(() => setAdNote("The full-screen ad could not be shown. You can continue learning."));
+      } catch {
+        setAdNote("The full-screen ad could not be shown. You can continue learning.");
+      }
     }
   }, [adsReady, interstitial.isLoaded]);
 
@@ -51,7 +54,12 @@ export default function LessonComplete({ trackName, lessonTitle, xp, canEarnRewa
       return;
     }
     setAdNote("Watch the optional video to earn +20 XP and a Builder badge. You do not need to click the ad.");
-    rewarded.show();
+    try {
+      const showing = rewarded.show();
+      if (showing?.catch) showing.catch(() => setAdNote("The bonus video could not be shown. You can continue learning."));
+    } catch {
+      setAdNote("The bonus video could not be shown. You can continue learning.");
+    }
   };
 
   return (
@@ -68,7 +76,7 @@ export default function LessonComplete({ trackName, lessonTitle, xp, canEarnRewa
           <Text style={styles.xpValue}>+{xp} XP</Text>
           <Text style={styles.xpLabel}>LESSON REWARD</Text>
         </View>
-        {canEarnRewardedBonus ? (
+        {canEarnRewardedBonus && AD_UNIT_IDS.rewarded ? (
           <TouchableOpacity onPress={watchForBonus} style={styles.rewardButton}>
             <Text style={styles.rewardTitle}>▶  WATCH OPTIONAL VIDEO</Text>
             <Text style={styles.rewardSub}>Earn +20 XP and unlock the Builder badge</Text>
@@ -80,7 +88,7 @@ export default function LessonComplete({ trackName, lessonTitle, xp, canEarnRewa
         <TouchableOpacity onPress={onContinue} style={styles.continueButton}>
           <Text style={styles.continueText}>CONTINUE LEARNING  →</Text>
         </TouchableOpacity>
-        <Text style={styles.footer}>The full-screen ad may appear at this lesson break. You can continue when it closes.</Text>
+        <Text style={styles.footer}>A full-screen ad may appear at this lesson break. You can continue when it closes; watching the bonus video is optional.</Text>
       </View>
     </SafeAreaView>
   );
