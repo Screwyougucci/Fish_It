@@ -1,27 +1,67 @@
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   SafeAreaView, ScrollView, StatusBar, StyleSheet, Text,
   TextInput, TouchableOpacity, View
 } from "react-native";
+import { evaluateLessonQuizAnswer, getLessonQuizQuestions } from "../engine/lessonQuiz";
 
 const GREEN = "#A7FF35";
 const MUTED = "#91A18D";
 
 function ActionButton({ title, onPress, disabled = false, secondary = false }) {
   return (
-    <TouchableOpacity onPress={onPress} disabled={disabled} style={[styles.button, secondary && styles.secondaryButton, disabled && styles.disabled]}>
+    <TouchableOpacity
+      accessibilityRole="button"
+      disabled={disabled}
+      onPress={onPress}
+      style={[styles.button, secondary && styles.secondaryButton, disabled && styles.disabled]}
+    >
       <Text style={[styles.buttonText, secondary && styles.secondaryButtonText]}>{title}</Text>
     </TouchableOpacity>
   );
 }
 
 export default function QuizLesson({
-  track, lesson, lessonIndex, totalLessons, xp, selectedAnswer, quizResult,
-  onSelectAnswer, onSubmit, code, onChangeCode, codeResult, onRunCode,
-  onCreateProject, alreadyCompleted
+  track, lesson, lessonIndex, totalLessons, xp, onComplete,
+  code, onChangeCode, codeResult, onRunCode, onCreateProject, alreadyCompleted
 }) {
+  const questions = useMemo(() => getLessonQuizQuestions(lesson?.quiz), [lesson?.id]);
+  const [questionIndex, setQuestionIndex] = useState(0);
+  const [selectedAnswer, setSelectedAnswer] = useState(null);
+  const [result, setResult] = useState(null);
   const [hintOpen, setHintOpen] = useState(false);
   const [practiceOpen, setPracticeOpen] = useState(false);
+  const question = questions[questionIndex];
+
+  useEffect(() => {
+    setQuestionIndex(0);
+    setSelectedAnswer(null);
+    setResult(null);
+    setHintOpen(false);
+    setPracticeOpen(false);
+  }, [lesson?.id]);
+
+  const submitAnswer = () => {
+    setResult(evaluateLessonQuizAnswer(question, selectedAnswer));
+  };
+
+  const retryQuestion = () => {
+    setSelectedAnswer(null);
+    setResult(null);
+  };
+
+  const advanceQuestion = () => {
+    if (questionIndex + 1 >= questions.length) {
+      onComplete();
+      return;
+    }
+    setQuestionIndex((current) => current + 1);
+    setSelectedAnswer(null);
+    setResult(null);
+    setHintOpen(false);
+  };
+
+  const questionProgress = questions.length ? ((questionIndex + 1) / questions.length) * 100 : 0;
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -32,48 +72,93 @@ export default function QuizLesson({
       </View>
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.eyebrow}>{track.name.toUpperCase()}  •  LESSON {lessonIndex + 1} OF {totalLessons}</Text>
-        <View style={styles.progressTrack}><View style={[styles.progressFill, { width: (((lessonIndex + 1) / Math.max(totalLessons, 1)) * 100) + "%" }]} /></View>
-        <Text style={styles.step}>QUICK CHALLENGE</Text>
+        <View style={styles.progressTrack}>
+          <View style={[styles.progressFill, { width: (((lessonIndex + 1) / Math.max(totalLessons, 1)) * 100) + "%" }]} />
+        </View>
+        <Text style={styles.step}>{lesson.stage || lesson.level || "GUIDED PRACTICE"}</Text>
         <Text style={styles.heading}>{lesson.title}</Text>
-        <Text style={styles.subheading}>Choose the best answer to master this skill.</Text>
+        <Text style={styles.subheading}>Learn the idea, answer the challenge, then apply it in a tiny project.</Text>
 
         <View style={styles.quizCard}>
           <View style={styles.questionHeader}>
-            <Text style={styles.questionNumber}>01</Text>
-            <Text style={styles.questionType}>KNOWLEDGE CHECK</Text>
+            <Text style={styles.questionNumber}>{String(questionIndex + 1).padStart(2, "0")}</Text>
+            <View style={styles.questionMeta}>
+              <Text style={styles.questionType}>KNOWLEDGE CHECK</Text>
+              <Text style={styles.questionCount}>QUESTION {questionIndex + 1} OF {questions.length}</Text>
+            </View>
           </View>
-          <Text style={styles.question}>{lesson.quiz.question}</Text>
-          {lesson.quiz.options.map((option, index) => {
-            const selected = selectedAnswer === index;
-            return (
-              <TouchableOpacity
-                key={index}
-                accessibilityRole="radio"
-                accessibilityState={{ selected }}
-                onPress={() => onSelectAnswer(index)}
-                style={[styles.option, selected && styles.optionSelected]}
-              >
-                <View style={[styles.letter, selected && styles.letterSelected]}>
-                  <Text style={[styles.letterText, selected && styles.letterTextSelected]}>{String.fromCharCode(65 + index)}</Text>
-                </View>
-                <Text style={styles.optionText}>{option}</Text>
-                <Text style={styles.radio}>{selected ? "●" : "○"}</Text>
-              </TouchableOpacity>
-            );
-          })}
-          {quizResult ? <Text style={quizResult.ok ? styles.success : styles.tryAgain}>{quizResult.message}</Text> : null}
-          {alreadyCompleted ? <Text style={styles.completed}>✓ Previously completed</Text> : null}
-          <ActionButton title="CHECK MY ANSWER  →" onPress={onSubmit} disabled={selectedAnswer === null} />
+          <View style={styles.questionProgressTrack}>
+            <View style={[styles.questionProgressFill, { width: questionProgress + "%" }]} />
+          </View>
+          {question ? (
+            <>
+              <Text style={styles.question}>{question.question}</Text>
+              {question.options.map((option, index) => {
+                const selected = selectedAnswer === index;
+                return (
+                  <TouchableOpacity
+                    key={question.id ? question.id + "-" + index : index}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected, disabled: Boolean(result) }}
+                    accessibilityLabel={String.fromCharCode(65 + index) + ". " + option}
+                    disabled={Boolean(result)}
+                    onPress={() => setSelectedAnswer(index)}
+                    style={[styles.option, selected && styles.optionSelected]}
+                  >
+                    <View style={[styles.letter, selected && styles.letterSelected]}>
+                      <Text style={[styles.letterText, selected && styles.letterTextSelected]}>{String.fromCharCode(65 + index)}</Text>
+                    </View>
+                    <Text style={styles.optionText}>{option}</Text>
+                    <Text style={styles.radio}>{selected ? "●" : "○"}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </>
+          ) : (
+            <Text style={styles.tryAgain}>This lesson is missing its quiz content. Please report this lesson so it can be fixed.</Text>
+          )}
+
+          {result ? (
+            <View style={[styles.feedbackCard, result.ok ? styles.feedbackCorrect : styles.feedbackTry]}>
+              <Text style={result.ok ? styles.feedbackTitle : styles.feedbackRetryTitle}>
+                {result.ok ? "✓ NICE WORK" : "NOT QUITE — KEEP GOING"}
+              </Text>
+              <Text style={styles.feedbackText}>{result.message}</Text>
+              {result.ok && (
+                <>
+                  <Text style={styles.explanationLabel}>WHY IT WORKS</Text>
+                  <Text style={styles.feedbackText}>{result.explanation || lesson.explanation}</Text>
+                </>
+              )}
+            </View>
+          ) : null}
+
+          {alreadyCompleted ? <Text style={styles.completed}>✓ Previously completed — practice again without earning duplicate lesson XP.</Text> : null}
+          {result?.ok ? (
+            <ActionButton
+              title={questionIndex + 1 === questions.length ? "COMPLETE LESSON  →" : "NEXT QUESTION  →"}
+              onPress={advanceQuestion}
+            />
+          ) : result ? (
+            <ActionButton title="TRY AGAIN" onPress={retryQuestion} />
+          ) : (
+            <ActionButton title="CHECK MY ANSWER  →" onPress={submitAnswer} disabled={selectedAnswer === null || !question} />
+          )}
         </View>
 
         <TouchableOpacity style={styles.revealRow} onPress={() => setHintOpen((value) => !value)}>
           <Text style={styles.revealTitle}>💡  Need a hint?</Text>
           <Text style={styles.revealAction}>{hintOpen ? "HIDE  −" : "SHOW  +"}</Text>
         </TouchableOpacity>
-        {hintOpen ? <View style={styles.infoCard}><Text style={styles.infoText}>{lesson.explanation}</Text></View> : null}
+        {hintOpen ? (
+          <View style={styles.infoCard}>
+            <Text style={styles.cardLabel}>HINT — NOT THE ANSWER</Text>
+            <Text style={styles.infoText}>{question?.hint || "Look at the mini mission and compare what each option would actually do."}</Text>
+          </View>
+        ) : null}
 
         <TouchableOpacity style={styles.revealRow} onPress={() => setPracticeOpen((value) => !value)}>
-          <Text style={styles.revealTitle}>⌨  Practice the skill</Text>
+          <Text style={styles.revealTitle}>⌨  Apply the skill</Text>
           <Text style={styles.revealAction}>{practiceOpen ? "HIDE  −" : "OPEN  +"}</Text>
         </TouchableOpacity>
         {practiceOpen ? (
@@ -81,7 +166,7 @@ export default function QuizLesson({
             <Text style={styles.cardLabel}>YOUR MINI MISSION</Text>
             <Text style={styles.infoText}>{lesson.task}</Text>
             {lesson.project ? <ActionButton title="＋  SAVE AS MY PROJECT" onPress={onCreateProject} secondary /> : null}
-            <Text style={[styles.cardLabel, { marginTop: 18 }]}>STARTER CODE</Text>
+            <Text style={[styles.cardLabel, { marginTop: 18 }]}>STARTER CODE — EDIT IT YOURSELF</Text>
             <TextInput
               value={code}
               onChangeText={onChangeCode}
@@ -91,13 +176,14 @@ export default function QuizLesson({
               spellCheck={false}
               textAlignVertical="top"
               style={styles.editor}
-              accessibilityLabel="Code editor"
+              accessibilityLabel="Starter code editor"
             />
             <ActionButton title="CHECK MY CODE" onPress={onRunCode} secondary />
             {codeResult ? <Text style={codeResult.ok ? styles.success : styles.tryAgain}>{codeResult.message}</Text> : null}
+            <Text style={styles.runnerNote}>Code execution is not connected yet. Fish_It will not pretend your code ran when it has not.</Text>
           </View>
         ) : null}
-        <Text style={styles.footer}>One question at a time. Learn it, prove it, move forward.</Text>
+        <Text style={styles.footer}>Every question is practice. XP tracks learning progress; it is never required to open a lesson.</Text>
       </ScrollView>
     </SafeAreaView>
   );
@@ -113,13 +199,17 @@ const styles = StyleSheet.create({
   eyebrow: { color: GREEN, fontSize: 9, fontWeight: "900", letterSpacing: 1.1 },
   progressTrack: { height: 5, backgroundColor: "#202B1C", borderRadius: 5, overflow: "hidden", marginTop: 11 },
   progressFill: { height: 5, backgroundColor: GREEN, borderRadius: 5 },
-  step: { color: "#FFD27A", fontSize: 9, fontWeight: "900", letterSpacing: 1.5, marginTop: 27 },
+  step: { color: "#FFD27A", fontSize: 9, fontWeight: "900", letterSpacing: 1.2, marginTop: 27 },
   heading: { color: "#F4F8F0", fontSize: 27, lineHeight: 33, fontWeight: "900", marginTop: 8 },
   subheading: { color: MUTED, fontSize: 12, lineHeight: 18, marginTop: 7 },
   quizCard: { backgroundColor: "#0B1209", borderWidth: 1, borderColor: "#38552A", borderRadius: 18, padding: 16, marginTop: 21 },
-  questionHeader: { flexDirection: "row", alignItems: "center", marginBottom: 13 },
-  questionNumber: { color: GREEN, fontSize: 20, fontWeight: "900", marginRight: 9 },
+  questionHeader: { flexDirection: "row", alignItems: "center", marginBottom: 12 },
+  questionNumber: { color: GREEN, fontSize: 25, fontWeight: "900", marginRight: 12 },
+  questionMeta: { flex: 1 },
   questionType: { color: MUTED, fontSize: 8, fontWeight: "900", letterSpacing: 1.2 },
+  questionCount: { color: "#D2E0CB", fontSize: 9, fontWeight: "800", marginTop: 4 },
+  questionProgressTrack: { height: 4, borderRadius: 4, overflow: "hidden", backgroundColor: "#202B1C", marginBottom: 17 },
+  questionProgressFill: { height: 4, backgroundColor: GREEN, borderRadius: 4 },
   question: { color: "#F3F8EF", fontSize: 19, lineHeight: 27, fontWeight: "800", marginBottom: 17 },
   option: { minHeight: 58, flexDirection: "row", alignItems: "center", borderWidth: 1, borderColor: "#2B3A25", backgroundColor: "#080D07", borderRadius: 12, paddingHorizontal: 11, marginBottom: 9 },
   optionSelected: { borderColor: GREEN, backgroundColor: "#15230F" },
@@ -136,7 +226,14 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.35 },
   success: { color: GREEN, fontSize: 12, fontWeight: "800", marginTop: 12, lineHeight: 18 },
   tryAgain: { color: "#FFC36C", fontSize: 12, fontWeight: "700", marginTop: 12, lineHeight: 18 },
-  completed: { color: MUTED, fontSize: 10, marginTop: 10 },
+  completed: { color: MUTED, fontSize: 10, marginTop: 10, lineHeight: 16 },
+  feedbackCard: { borderRadius: 12, padding: 13, marginTop: 12, borderWidth: 1 },
+  feedbackCorrect: { backgroundColor: "#111D0D", borderColor: "#4A7032" },
+  feedbackTry: { backgroundColor: "#20170A", borderColor: "#77582B" },
+  feedbackTitle: { color: GREEN, fontSize: 10, fontWeight: "900", letterSpacing: 0.8, marginBottom: 6 },
+  feedbackRetryTitle: { color: "#FFD27A", fontSize: 10, fontWeight: "900", letterSpacing: 0.8, marginBottom: 6 },
+  feedbackText: { color: "#D5E0CF", fontSize: 11, lineHeight: 17 },
+  explanationLabel: { color: GREEN, fontSize: 8, fontWeight: "900", marginTop: 12, marginBottom: 4, letterSpacing: 1 },
   revealRow: { minHeight: 54, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderBottomWidth: 1, borderBottomColor: "#263321", marginTop: 7 },
   revealTitle: { color: "#EAF1E4", fontSize: 12, fontWeight: "800" },
   revealAction: { color: GREEN, fontSize: 9, fontWeight: "900" },
@@ -145,5 +242,6 @@ const styles = StyleSheet.create({
   practiceCard: { backgroundColor: "#0B1209", borderRadius: 12, borderWidth: 1, borderColor: "#263820", padding: 14, marginTop: 9 },
   cardLabel: { color: GREEN, fontSize: 8, fontWeight: "900", letterSpacing: 1.1, marginBottom: 8 },
   editor: { minHeight: 150, backgroundColor: "#060A05", borderColor: "#2B3A25", borderWidth: 1, borderRadius: 10, padding: 12, color: "#D6F8C4", fontFamily: "monospace", fontSize: 11, marginTop: 7 },
-  footer: { color: MUTED, fontSize: 10, textAlign: "center", marginTop: 24 }
+  runnerNote: { color: "#81917A", fontSize: 9, lineHeight: 14, marginTop: 9 },
+  footer: { color: MUTED, fontSize: 10, textAlign: "center", lineHeight: 15, marginTop: 24 }
 });
