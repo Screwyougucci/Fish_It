@@ -295,12 +295,12 @@ export default function App() {
   const startProjectFromLesson = () => {
     if (!lesson?.project) return;
     setEditingProjectId(null);
-    setProjectTitle(lesson.title.replace(/^Capstone:\\s*/, ""));
+    setProjectTitle(lesson.title.replace(/^Capstone:\s*/, ""));
     setProjectDescription(lesson.project);
     setProjectCategory(selectedTrack?.id === "frontend" ? "Website" : selectedTrack?.id === "backend" ? "API / Backend" : selectedTrack?.id === "mobile-apps" ? "Mobile app" : selectedTrack?.id === "full-stack" ? "Full-stack app" : "Personal");
     setProjectTech(selectedTrack?.id === "frontend" ? "HTML, CSS, JavaScript, React" : selectedTrack?.id === "backend" ? "Node.js, API, SQL" : selectedTrack?.id === "mobile-apps" ? "React Native, Expo" : "JavaScript, React, SQL");
     setProjectStatus("in_progress");
-    setProjectContent("PROJECT BRIEF\\n" + lesson.project + "\\n\\nPLAN\\n1. Break the work into small milestones.\\n2. Build the smallest working version.\\n3. Test it and fix issues.\\n4. Write a README and save your work in Git.\\n\\nYOUR NOTES / CODE\\n");
+    setProjectContent("PROJECT BRIEF\n" + lesson.project + "\n\nPLAN\n1. Break the work into small milestones.\n2. Build the smallest working version.\n3. Test it and fix issues.\n4. Write a README and save your work in Git.\n\nYOUR NOTES / CODE\n");
     setNotice("");
     setScreen("projectEditor");
   };
