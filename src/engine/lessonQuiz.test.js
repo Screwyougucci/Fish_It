@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { evaluateLessonQuizAnswer, getLessonQuizQuestions } from "./lessonQuiz.js";
+import { QUIZ_BANKS } from "../lessons/quizBanks.js";
 
 const question = {
   question: "Which command displays text?",
