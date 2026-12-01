@@ -1,0 +1,23 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createProjectId, normalizeTechStack, validateProject } from "./projects.js";
+
+test("project IDs are UUID-shaped", () => {
+  const id = createProjectId(() => 0.5);
+  assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+});
+
+test("tech stack entries are trimmed, unique, and limited", () => {
+  assert.deepEqual(normalizeTechStack("React, CSS, React, Node.js"), ["React", "CSS", "Node.js"]);
+  assert.equal(normalizeTechStack(Array.from({ length: 14 }, (_, i) => "Tech" + i)).length, 12);
+});
+
+test("valid projects pass validation", () => {
+  assert.equal(validateProject({ title: "My app", status: "idea", description: "", content: "" }).ok, true);
+});
+
+test("invalid titles, oversized content, and invalid statuses fail validation", () => {
+  assert.equal(validateProject({ title: "No", status: "idea" }).ok, false);
+  assert.equal(validateProject({ title: "Valid name", status: "idea", content: "x".repeat(20001) }).ok, false);
+  assert.equal(validateProject({ title: "Valid name", status: "deleted" }).ok, false);
+});
