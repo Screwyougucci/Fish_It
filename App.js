@@ -418,6 +418,7 @@ export default function App() {
           <View style={styles.panel}>
             <Text style={styles.sectionTitle}>YOUR MISSION</Text>
             <Text style={styles.body}>{lesson.task}</Text>
+            {lesson.project && <Button title="＋  CREATE THIS AS MY PROJECT" onPress={startProjectFromLesson} />}
           </View>
           <View style={styles.panel}>
             <Text style={styles.sectionTitle}>TRY IT YOURSELF</Text>
