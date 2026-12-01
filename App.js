@@ -6,6 +6,7 @@ import {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { TRACKS, LESSONS } from "./src/lessons/lessons";
 import { CAREER_TRACKS, CAREER_LESSONS } from "./src/lessons/careerPaths";
+import { EXTRA_LESSONS } from "./src/lessons/extraLessons";
 import LearningPath from "./src/components/LearningPath";
 import StreakCalendar from "./src/components/StreakCalendar";
 import { checkCodeLesson, checkQuiz } from "./src/engine/checker";
@@ -18,6 +19,14 @@ import { loadCloudProgress, saveCloudProgress } from "./src/services/progressSyn
 import AdBanner from "./src/components/AdBanner";
 import { createProjectId, normalizeTechStack, validateProject, visibleProjectsForUser } from "./src/engine/projects";
 import { loadUserProjects, saveUserProjects, deleteUserProject } from "./src/services/projects";
+
+
+// Merge the expanded language lessons once, while remaining safe during Fast Refresh.
+for (const [trackId, additions] of Object.entries(EXTRA_LESSONS)) {
+  const existing = LESSONS[trackId] || [];
+  const existingIds = new Set(existing.map((item) => item.id));
+  LESSONS[trackId] = [...existing, ...additions.filter((item) => !existingIds.has(item.id))];
+}
 
 const GREEN = "#A7FF35";
 const MUTED = "#91A18D";
