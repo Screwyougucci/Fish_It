@@ -84,6 +84,7 @@ export default function App() {
   const [code, setCode] = useState("");
   const [selectedAnswer, setSelectedAnswer] = useState(null);
   const [quizResult, setQuizResult] = useState(null);
+  const [completionXp, setCompletionXp] = useState(10);
   const [codeResult, setCodeResult] = useState(null);
   const [state, setState] = useState({
     completed: {}, streak: EMPTY_STREAK, xp: 0, guest: true, username: "Guest learner", projects: []
@@ -237,6 +238,7 @@ export default function App() {
     const result = checkQuiz(selectedAnswer, lesson.quiz);
     setQuizResult(result);
     if (result.ok) {
+      setCompletionXp(state.completed?.[lesson.id] ? 0 : 10);
       completeLesson();
       setScreen("lessonComplete");
     }
@@ -449,7 +451,7 @@ export default function App() {
       <LessonComplete
         trackName={selectedTrack.name}
         lessonTitle={lesson.title}
-        xp={10}
+        xp={completionXp}
         canEarnRewardedBonus={canEarnDailyRewardedBonus(state, localDateKey())}
         onRewardEarned={claimRewardedBonus}
         onContinue={() => setScreen("path")}
