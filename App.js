@@ -173,7 +173,7 @@ export default function App() {
       if (!active || !usage) return;
       setState((current) => ({
         ...current,
-        dailyUsage: { date: usage.date, completedCount: usage.completedCount, completedLessonIds: [] }
+        dailyUsage: { date: usage.date, completedCount: usage.completedCount, completedLessonIds: usage.completedLessonIds || [] }
       }));
     }).catch((error) => {
       if (active) setNotice("Daily lesson tracking needs the Supabase daily lesson migration: " + error.message);
@@ -245,9 +245,9 @@ export default function App() {
           const usage = await loadDailyLessonUsage(authSession.user.id);
           setState((current) => ({
             ...current,
-            dailyUsage: { date: usage.date, completedCount: usage.completedCount, completedLessonIds: [] }
+            dailyUsage: { date: usage.date, completedCount: usage.completedCount, completedLessonIds: usage.completedLessonIds || [] }
           }));
-          if (usage.completedCount >= FREE_DAILY_LESSON_LIMIT) {
+          if (usage.completedCount >= FREE_DAILY_LESSON_LIMIT && !(usage.completedLessonIds || []).includes(nextLesson.id)) {
             setScreen("dailyLimit");
             return;
           }
@@ -296,7 +296,7 @@ export default function App() {
           const usage = await recordDailyLessonCompletion(authSession.user.id, lesson.id);
           setState((current) => ({
             ...current,
-            dailyUsage: { date: usage.date, completedCount: usage.completedCount, completedLessonIds: [] }
+            dailyUsage: { date: usage.date, completedCount: usage.completedCount, completedLessonIds: usage.completedLessonIds || [] }
           }));
           if (!usage.allowed) {
             setScreen("dailyLimit");
