@@ -13,7 +13,8 @@ test("only supported moderation decisions are accepted", () => {
   assert.equal(isAllowedModerationDecision("published"), true);
   assert.equal(isAllowedModerationDecision("rejected"), true);
   assert.equal(isAllowedModerationDecision("removed"), true);
-  assert.equal(isAllowedModerationDecision("pending"), false);\n  assert.equal(isAllowedModerationDecision("approved"), false);
+  assert.equal(isAllowedModerationDecision("pending"), false);
+  assert.equal(isAllowedModerationDecision("approved"), false);
   assert.equal(isAllowedModerationDecision("delete-everything"), false);
 });
 
