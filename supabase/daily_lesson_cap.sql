@@ -14,8 +14,11 @@ create table if not exists public.daily_lesson_usage (
 alter table public.daily_lesson_usage enable row level security;
 revoke all on table public.daily_lesson_usage from anon, authenticated;
 
+drop function if exists public.get_daily_lesson_usage();
+drop function if exists public.complete_free_lesson(text);
+
 create or replace function public.get_daily_lesson_usage()
-returns table (daily_date text, completed_count integer, lesson_limit integer)
+returns table (daily_date text, completed_count integer, lesson_limit integer, completed_lesson_ids text[])
 language plpgsql
 security definer
 set search_path = public, pg_temp
@@ -33,14 +36,14 @@ begin
   on conflict (user_id, usage_date) do nothing;
 
   return query
-  select v_usage_date::text, cardinality(d.completed_lesson_ids), 5
+  select v_usage_date::text, cardinality(d.completed_lesson_ids), 5, d.completed_lesson_ids
   from public.daily_lesson_usage d
   where d.user_id = v_user_id and d.usage_date = v_usage_date;
 end;
 $$;
 
 create or replace function public.complete_free_lesson(p_lesson_id text)
-returns table (allowed boolean, completed_count integer, lesson_limit integer, already_counted boolean)
+returns table (daily_date text, allowed boolean, completed_count integer, lesson_limit integer, already_counted boolean, completed_lesson_ids text[])
 language plpgsql
 security definer
 set search_path = public, pg_temp
@@ -88,7 +91,7 @@ begin
   end if;
 
   return query
-  select v_allowed, cardinality(v_completed_ids), 5, v_already_counted;
+  select v_usage_date::text, v_allowed, cardinality(v_completed_ids), 5, v_already_counted, v_completed_ids;
 end;
 $$;
 
