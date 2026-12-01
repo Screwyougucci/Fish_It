@@ -5,6 +5,7 @@ import {
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { TRACKS, LESSONS } from "./src/lessons/lessons";
+import { CAREER_TRACKS, CAREER_LESSONS } from "./src/lessons/careerPaths";
 import LearningPath from "./src/components/LearningPath";
 import StreakCalendar from "./src/components/StreakCalendar";
 import { checkCodeLesson, checkQuiz } from "./src/engine/checker";
@@ -15,6 +16,8 @@ import { registerWithEmail, signInWithEmail, signInWithGoogle, signOut } from ".
 import { createForumPost, loadForumPosts, reportForumPost, loadModerationQueue, loadForumReports, reviewForumPost } from "./src/services/community";
 import { loadCloudProgress, saveCloudProgress } from "./src/services/progressSync";
 import AdBanner from "./src/components/AdBanner";
+import { createProjectId, normalizeTechStack, validateProject } from "./src/engine/projects";
+import { loadUserProjects, saveUserProjects, deleteUserProject } from "./src/services/projects";
 
 const GREEN = "#A7FF35";
 const MUTED = "#91A18D";
@@ -57,7 +60,7 @@ export default function App() {
   const [quizResult, setQuizResult] = useState(null);
   const [codeResult, setCodeResult] = useState(null);
   const [state, setState] = useState({
-    completed: {}, streak: EMPTY_STREAK, xp: 0, guest: true, username: "Guest learner"
+    completed: {}, streak: EMPTY_STREAK, xp: 0, guest: true, username: "Guest learner", projects: []
   });
   const [loaded, setLoaded] = useState(false);
   const [authSession, setAuthSession] = useState(null);
@@ -75,6 +78,13 @@ export default function App() {
   const [postTitle, setPostTitle] = useState("");
   const [postBody, setPostBody] = useState("");
   const [postCategory, setPostCategory] = useState("general");
+  const [editingProjectId, setEditingProjectId] = useState(null);
+  const [projectTitle, setProjectTitle] = useState("");
+  const [projectDescription, setProjectDescription] = useState("");
+  const [projectCategory, setProjectCategory] = useState("Website");
+  const [projectTech, setProjectTech] = useState("");
+  const [projectStatus, setProjectStatus] = useState("idea");
+  const [projectContent, setProjectContent] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -127,14 +137,37 @@ export default function App() {
   }, [authSession?.user?.id, loaded]);
 
   useEffect(() => {
+    const userId = authSession?.user?.id;
+    if (!loaded || !userId) return;
+    let active = true;
+    loadUserProjects(userId).then(async (remoteProjects) => {
+      if (!active) return;
+      const remoteIds = new Set(remoteProjects.map((project) => project.id));
+      const localOnly = (state.projects || []).filter((project) => !remoteIds.has(project.id));
+      const merged = [...remoteProjects, ...localOnly];
+      setState((current) => {
+        const latest = current.projects || [];
+        const ids = new Set(merged.map((project) => project.id));
+        const latestLocal = latest.filter((project) => !ids.has(project.id));
+        return { ...current, projects: [...merged, ...latestLocal] };
+      });
+      if (localOnly.length) await saveUserProjects(userId, localOnly);
+    }).catch((error) => {
+      if (active) setNotice("Projects could not be synced: " + error.message);
+    });
+    return () => { active = false; };
+  }, [authSession?.user?.id, loaded]);
+
+  useEffect(() => {
     if (!cloudUserId || cloudUserId !== authSession?.user?.id) return;
     saveCloudProgress(cloudUserId, state).catch((error) => setNotice("Cloud progress could not be saved: " + error.message));
   }, [state, cloudUserId, authSession?.user?.id]);
 
-  const lessons = selectedTrack ? (LESSONS[selectedTrack.id] || []) : [];
+  const lessons = selectedTrack ? (CAREER_LESSONS[selectedTrack.id] || LESSONS[selectedTrack.id] || []) : [];
   const lesson = lessons[lessonIndex];
   const completedCount = Object.keys(state.completed || {}).filter((key) => state.completed[key]).length;
-  const totalLessons = Object.values(LESSONS).reduce((sum, list) => sum + list.length, 0);
+  const allLessonLists = [...Object.values(LESSONS), ...Object.values(CAREER_LESSONS)];
+  const totalLessons = allLessonLists.reduce((sum, list) => sum + list.length, 0);
   const progress = Math.round((completedCount / Math.max(totalLessons, 1)) * 100);
   const isSignedIn = Boolean(authSession?.user);
   const isModerator = canModerate(authSession?.user);
@@ -145,8 +178,9 @@ export default function App() {
   };
 
   const openLesson = (index) => {
-    const nextLesson = (LESSONS[selectedTrack.id] || [])[index];
-    const previous = (LESSONS[selectedTrack.id] || [])[index - 1];
+    const trackLessons = CAREER_LESSONS[selectedTrack.id] || LESSONS[selectedTrack.id] || [];
+    const nextLesson = trackLessons[index];
+    const previous = trackLessons[index - 1];
     if (!nextLesson || (previous && !state.completed?.[previous.id])) return;
     setLessonIndex(index);
     setCode(nextLesson.starterCode || "");
@@ -246,13 +280,80 @@ export default function App() {
     ]);
   };
 
+  const startNewProject = () => {
+    setEditingProjectId(null);
+    setProjectTitle("");
+    setProjectDescription("");
+    setProjectCategory("Website");
+    setProjectTech("");
+    setProjectStatus("idea");
+    setProjectContent("");
+    setNotice("");
+    setScreen("projectEditor");
+  };
+
+  const editProject = (project) => {
+    setEditingProjectId(project.id);
+    setProjectTitle(project.title || "");
+    setProjectDescription(project.description || "");
+    setProjectCategory(project.category || "Personal");
+    setProjectTech((project.techStack || []).join(", "));
+    setProjectStatus(project.status || "in_progress");
+    setProjectContent(project.content || "");
+    setNotice("");
+    setScreen("projectEditor");
+  };
+
+  const saveProject = async () => {
+    const project = {
+      id: editingProjectId || createProjectId(),
+      title: projectTitle.trim(),
+      description: projectDescription.trim(),
+      category: projectCategory,
+      techStack: normalizeTechStack(projectTech),
+      status: projectStatus,
+      content: projectContent,
+      createdAt: (state.projects || []).find((item) => item.id === editingProjectId)?.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+    const validation = validateProject(project);
+    if (!validation.ok) { setNotice(validation.message); return; }
+    setBusy(true); setNotice("");
+    try {
+      if (isSignedIn) await saveUserProjects(authSession.user.id, [project]);
+      setState((current) => ({
+        ...current,
+        projects: [project, ...(current.projects || []).filter((item) => item.id !== project.id)]
+      }));
+      setScreen("projects");
+      setNotice("Project saved.");
+    } catch (error) {
+      setNotice("Project could not be saved: " + error.message);
+    } finally { setBusy(false); }
+  };
+
+  const removeProject = (project) => {
+    Alert.alert("Delete project", "Delete " + project.title + "? This cannot be undone.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Delete", style: "destructive", onPress: async () => {
+        setBusy(true);
+        try {
+          if (isSignedIn) await deleteUserProject(authSession.user.id, project.id);
+          setState((current) => ({ ...current, projects: (current.projects || []).filter((item) => item.id !== project.id) }));
+          setNotice("Project deleted.");
+        } catch (error) { setNotice("Project could not be deleted: " + error.message); }
+        finally { setBusy(false); }
+      }}
+    ]);
+  };
+
   const publishPost = async () => {
     setBusy(true); setNotice("");
     try {
-      await createForumPost({ title: postTitle, body: postBody, track: postCategory });
+      const assessment = await createForumPost({ title: postTitle, body: postBody, track: postCategory });
       setPostTitle(""); setPostBody("");
       await refreshForum();
-      setNotice("Your post was submitted for moderator approval. It will appear in the public forum after review.");
+      setNotice(assessment.message);
     } catch (error) { setNotice(error.message); }
     finally { setBusy(false); }
   };
