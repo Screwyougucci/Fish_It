@@ -54,7 +54,7 @@ The forum uses Supabase tables with Row Level Security. Signed-in learners can s
 
 ## Ads and subscriptions
 
-Google AdMob is integrated through `react-native-google-mobile-ads` and the app currently uses Google's official sample app IDs and banner test unit IDs only. The native SDK requires an Expo development build; Expo Go is not supported. Before release, create Fish_It's AdMob app IDs and banner ad units, replace the sample IDs in `app.json` and the test unit selection in `src/components/AdBanner.js`, integrate and test Google's UMP consent flow, declare the correct audience/child-directed settings in AdMob and Google Play Console, and verify current privacy and Families policies. Never click production ads during testing or ship Google's sample IDs.
+Google AdMob is integrated through `react-native-google-mobile-ads` and the app currently uses Google's official sample app IDs and banner test unit IDs only. The native SDK requires an Expo development build; Expo Go is not supported. Before release, create Fish_It's AdMob app IDs and banner ad units, replace the sample IDs in `app.json` and the test unit selection in `src/components/AdBanner.js`, configure and test Google's UMP privacy messages in AdMob, confirm the app's intended audience and child-directed treatment with the correct Google Play declarations, and verify current privacy and Families policies. The app currently fails closed when UMP cannot confirm that ad requests are allowed, and its development requests are restricted to G-rated, child-directed, under-age-of-consent, non-personalized test ads. Never click production ads during testing or ship Google's sample IDs.
 
 The planned Pro subscription and daily free limits are not implemented yet.
 
@@ -62,7 +62,7 @@ The planned Pro subscription and daily free limits are not implemented yet.
 
 - The app's lesson editor is a basic multiline input, not yet a syntax-highlighting editor.
 - The code runner is not connected.
-- Forum reports are collected, but no moderator console exists yet.
+- The in-app moderator queue is available only to trusted accounts with `app_metadata.role = moderator`; role assignment is a manual Supabase admin task.
 - Streak calendar visualization and reminder notifications are not implemented.
 - Ads, subscriptions, purchase validation, and daily lesson limits are not implemented.
 - The current lesson curriculum is an initial beginner sequence, not a complete course.
