@@ -372,14 +372,19 @@ export default function App() {
   };
 
   const askReport = (post) => {
-    Alert.alert("Report this post", "Send this post to the moderation queue for review?", [
-      { text: "Cancel", style: "cancel" },
-      { text: "Report", style: "destructive", onPress: async () => {
-        try {
-          await reportForumPost(post.id, "Community guidelines concern");
-          setNotice("Report submitted for moderator review.");
-        } catch (error) { setNotice(error.message); }
-      }}
+    const sendReport = async (reason) => {
+      try {
+        await reportForumPost(post.id, reason);
+        setNotice("Report submitted. A moderator can review this post.");
+      } catch (error) { setNotice(error.message); }
+    };
+    Alert.alert("Report this post", "Choose the reason that best describes the problem.", [
+      { text: "Spam or scam", onPress: () => sendReport("Spam or scam") },
+      { text: "Harassment or bullying", onPress: () => sendReport("Harassment or bullying") },
+      { text: "Personal information", onPress: () => sendReport("Personal information") },
+      { text: "Unsafe or harmful content", onPress: () => sendReport("Unsafe or harmful content") },
+      { text: "Other", onPress: () => sendReport("Other community-guidelines concern") },
+      { text: "Cancel", style: "cancel" }
     ]);
   };
 
@@ -706,7 +711,7 @@ export default function App() {
           </View>
           {posts.length === 0 ? <View style={styles.panel}><Text style={styles.body}>No posts loaded yet. Connect the community backend and refresh to see discussions.</Text></View> : posts.map((post) => (
             <View key={post.id} style={styles.panel}>
-              <Text style={styles.eyebrow}>{post.track?.toUpperCase()} • {post.profiles?.username || "Learner"} • {(post.status || "published").toUpperCase()}</Text>
+              <Text style={styles.eyebrow}>{post.track?.toUpperCase()} • {post.profiles?.username || "Learner"} • {post.status === "pending" ? "PENDING REVIEW" : "PUBLISHED"}</Text>
               <Text style={styles.question}>{post.title}</Text>
               <Text style={styles.body}>{post.body}</Text>
               {isSignedIn && <TouchableOpacity onPress={() => askReport(post)}><Text style={styles.linkText}>REPORT POST</Text></TouchableOpacity>}
