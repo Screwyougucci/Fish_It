@@ -36,3 +36,10 @@ test("a normal security lesson discussion is not blocked just for mentioning pas
   const result = assessForumContent({ title: "Password hashing question", body: "Why should a backend hash passwords instead of storing readable values?" });
   assert.equal(result.status, "published");
 });
+
+test("phone numbers and repeated-character spam are sent to moderator review", () => {
+  const phone = assessForumContent({ title: "Please call me", body: "My number is 555-234-5678 for this account." });
+  const repeated = assessForumContent({ title: "Look here", body: "aaaaaaaaaaaaaaa this is spam-like repeated text." });
+  assert.equal(phone.status, "pending");
+  assert.equal(repeated.status, "pending");
+});
