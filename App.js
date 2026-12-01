@@ -11,7 +11,7 @@ import { checkCodeLesson, checkQuiz } from "./src/engine/checker";
 import { recordLearningDay } from "./src/engine/streaks";
 import { isSupabaseConfigured, supabase } from "./src/services/supabase";
 import { registerWithEmail, signInWithEmail, signInWithGoogle, signOut } from "./src/services/auth";
-import { createForumPost, loadForumPosts, reportForumPost } from "./src/services/community";
+import { createForumPost, loadForumPosts, reportForumPost, loadModerationQueue, loadForumReports, reviewForumPost } from "./src/services/community";
 import { loadCloudProgress, saveCloudProgress } from "./src/services/progressSync";
 import AdBanner from "./src/components/AdBanner";
 
@@ -68,6 +68,8 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [posts, setPosts] = useState([]);
+  const [moderationPosts, setModerationPosts] = useState([]);
+  const [forumReports, setForumReports] = useState([]);
   const [forumTrack, setForumTrack] = useState("all");
   const [postTitle, setPostTitle] = useState("");
   const [postBody, setPostBody] = useState("");
@@ -134,6 +136,7 @@ export default function App() {
   const totalLessons = Object.values(LESSONS).reduce((sum, list) => sum + list.length, 0);
   const progress = Math.round((completedCount / Math.max(totalLessons, 1)) * 100);
   const isSignedIn = Boolean(authSession?.user);
+  const isModerator = authSession?.user?.app_metadata?.role === "moderator";
 
   const openTrack = (track) => {
     setSelectedTrack(track);
@@ -212,6 +215,34 @@ export default function App() {
     try { setPosts(await loadForumPosts(forumTrack)); }
     catch (error) { setNotice(error.message); }
     finally { setBusy(false); }
+  };
+
+  const refreshModeration = async () => {
+    setBusy(true); setNotice("");
+    try {
+      const [queue, reports] = await Promise.all([loadModerationQueue(), loadForumReports()]);
+      setModerationPosts(queue);
+      setForumReports(reports);
+    } catch (error) { setNotice(error.message); }
+    finally { setBusy(false); }
+  };
+
+  const reviewPost = async (post, status) => {
+    const performReview = async () => {
+      setBusy(true); setNotice("");
+      try {
+        await reviewForumPost(post.id, status);
+        await refreshModeration();
+        await refreshForum();
+        setNotice("Post " + status + ".");
+      } catch (error) { setNotice(error.message); }
+      finally { setBusy(false); }
+    };
+    if (status === "approved") return performReview();
+    Alert.alert("Confirm moderation", "Mark this post as " + status + "?", [
+      { text: "Cancel", style: "cancel" },
+      { text: status.toUpperCase(), style: "destructive", onPress: performReview }
+    ]);
   };
 
   const publishPost = async () => {
@@ -404,6 +435,37 @@ export default function App() {
           <Text style={styles.eyebrow}>LEARN TOGETHER</Text>
           <Text style={styles.pageTitle}>Community</Text>
           <Text style={styles.body}>Ask questions, share projects, and help other learners.</Text>
+          {isModerator && (
+            <View style={styles.panel}>
+              <Text style={styles.sectionTitle}>MODERATOR CONTROL ROOM</Text>
+              <Text style={styles.body}>New posts stay hidden until approved. Review reports and remove harmful content.</Text>
+              <Button title={busy ? "LOADING…" : "REFRESH MODERATION QUEUE"} onPress={refreshModeration} secondary disabled={busy} />
+              <Text style={styles.fieldLabel}>PENDING POSTS ({moderationPosts.length})</Text>
+              {moderationPosts.length === 0 ? <Text style={styles.muted}>No posts are waiting for review.</Text> : moderationPosts.map((item) => (
+                <View key={item.id} style={styles.panel}>
+                  <Text style={styles.eyebrow}>{item.track?.toUpperCase()} • {item.profiles?.username || "Learner"}</Text>
+                  <Text style={styles.question}>{item.title}</Text>
+                  <Text style={styles.body}>{item.body}</Text>
+                  <View style={styles.chipWrap}>
+                    <TouchableOpacity onPress={() => reviewPost(item, "approved")}><Text style={styles.linkText}>APPROVE</Text></TouchableOpacity>
+                    <TouchableOpacity onPress={() => reviewPost(item, "rejected")}><Text style={styles.linkText}>REJECT</Text></TouchableOpacity>
+                    <TouchableOpacity onPress={() => reviewPost(item, "removed")}><Text style={styles.linkText}>REMOVE</Text></TouchableOpacity>
+                  </View>
+                </View>
+              ))}
+              <Text style={styles.fieldLabel}>RECENT REPORTS ({forumReports.length})</Text>
+              {forumReports.length === 0 ? <Text style={styles.muted}>No reports have been submitted.</Text> : forumReports.map((report) => (
+                <View key={report.id} style={styles.panel}>
+                  <Text style={styles.question}>{report.forum_posts?.title || "Post unavailable"}</Text>
+                  <Text style={styles.body}>Reason: {report.reason}</Text>
+                  <Text style={styles.muted}>Post status: {report.forum_posts?.status || "unknown"}</Text>
+                  {report.forum_posts?.status === "approved" && (
+                    <TouchableOpacity onPress={() => reviewPost(report.forum_posts, "removed")}><Text style={styles.linkText}>REMOVE REPORTED POST</Text></TouchableOpacity>
+                  )}
+                </View>
+              ))}
+            </View>
+          )}
           <View style={styles.panel}>
             <Text style={styles.sectionTitle}>START A DISCUSSION</Text>
             <Field label="POST TITLE" value={postTitle} onChangeText={setPostTitle} placeholder="What are you working on?" autoCapitalize="sentences" />
@@ -417,7 +479,7 @@ export default function App() {
             {!isSignedIn && <Text style={styles.notice}>Sign in to publish or report community posts. You can browse only after the forum backend is configured.</Text>}
             {showNotice}
           </View>
-          <View style={styles.sectionHeader}><Text style={styles.sectionHeading}>RECENT DISCUSSIONS</Text><TouchableOpacity onPress={refreshForum}><Text style={styles.linkText}>REFRESH</Text></TouchableOpacity></View>
+          <View style={styles.sectionHeader}><Text style={styles.sectionHeading}>RECENT DISCUSSIONS</Text><TouchableOpacity onPress={() => { setNotice(""); refreshForum(); }}><Text style={styles.linkText}>REFRESH</Text></TouchableOpacity></View>
           <View style={styles.chipWrap}>
             {["all", "general", ...TRACKS.map((track) => track.id)].map((filter) => (
               <TouchableOpacity key={filter} onPress={() => { setForumTrack(filter); setTimeout(() => loadForumPosts(filter).then(setPosts).catch((error) => setNotice(error.message)), 0); }} style={[styles.chip, forumTrack === filter && styles.chipActive]}><Text style={styles.chipText}>{filter}</Text></TouchableOpacity>
