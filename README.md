@@ -23,10 +23,11 @@ Requirements: Node.js 20.19.4 or newer.
 
 ```powershell
 npm install
-npx expo start
+npx expo prebuild
+npx expo run:android
 ```
 
-Scan the QR code with a development build, or run an Android emulator. Native Google OAuth uses the `fishit://auth/callback` deep-link scheme. For production OAuth, configure a development build rather than relying on Expo Go.
+This project includes native AdMob code, so **Expo Go is not supported**. Build and install the Android development app with `npx expo run:android`; for later sessions, start Metro with `npx expo start` and open the installed development build. Native Google OAuth uses the `fishit://auth/callback` deep-link scheme.
 
 ## Backend setup (Supabase)
 
