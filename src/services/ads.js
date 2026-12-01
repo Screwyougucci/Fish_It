@@ -1,3 +1,4 @@
+import { canShowAdultBanner } from "../engine/adsPolicy";
 import mobileAds, {
   AdsConsent,
   MaxAdContentRating,
@@ -12,7 +13,7 @@ export const AD_UNIT_IDS = {
 };
 
 export function canRequestAdsForAgeGroup(ageGroup) {
-  return ADULT_ADS_ENABLED && ageGroup === "adult";
+  return canShowAdultBanner(ageGroup, ADULT_ADS_ENABLED);
 }
 
 let adsInitialization;
