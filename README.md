@@ -6,7 +6,7 @@ Fish_It is a beginner-friendly coding education app built with React Native and 
 
 - Eight language and technical tracks: Python, HTML, CSS, JavaScript, Go, Ruby, Rust, and Cybersecurity
 - Five career programs: Developer Foundations, Frontend, Backend, Mobile Apps, and Full Stack
-- Three progressive beginner lessons per track
+- Six staged language and technical lessons per track, from first principles into intermediate concepts
 - Guided course paths with sequential lesson unlocking, staged skill progression, and capstone projects
 - Career programs that progress from absolute beginner concepts to portfolio-ready builds
 - Personal project workspace: create, edit, delete, track status, list technologies, and save project notes or code
@@ -80,13 +80,13 @@ The planned Pro subscription and daily free limits are not implemented yet.
 npm test
 ```
 
-GitHub Actions runs the unit tests and checks an Android Expo bundle on pushes and pull requests to `main`.
+GitHub Actions runs unit tests, exports the Android JavaScript bundle, and validates Expo's Android native config plugins on feature-branch pushes and pull requests to `main`.
 
 ## Project layout
 
 - `App.js` — app navigation, learning screens, accounts, help, and forum UI
 - `src/components/LearningPath.js` — guided lesson path component
-- `src/lessons/lessons.js` — language tracks and lesson content
+- `src/lessons/lessons.js` — language tracks and starter lesson content\n- `src/lessons/extraLessons.js` — intermediate language and defensive-security lessons\n- `src/lessons/careerPaths.js` — staged developer career programs
 - `src/lessons/careerPaths.js` — staged developer career programs
 - `src/engine/checker.js` — lesson and quiz checking
 - `src/engine/streaks.js` — local-day streak calculation
