@@ -3,7 +3,7 @@ import { isSupabaseConfigured, supabase } from "./supabase";
 export async function loadForumPosts(track = "all") {
   if (!isSupabaseConfigured) throw new Error("The community forum needs the Supabase backend configured.");
   let query = supabase.from("forum_posts")
-    .select("id, title, body, track, created_at, profiles(username)")
+    .select("id, title, body, track, status, created_at, profiles(username)")
     .order("created_at", { ascending: false })
     .limit(50);
   if (track !== "all") query = query.eq("track", track);
