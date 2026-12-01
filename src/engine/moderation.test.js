@@ -10,15 +10,15 @@ test("only trusted app metadata grants moderator access", () => {
 });
 
 test("only supported moderation decisions are accepted", () => {
-  assert.equal(isAllowedModerationDecision("approved"), true);
+  assert.equal(isAllowedModerationDecision("published"), true);
   assert.equal(isAllowedModerationDecision("rejected"), true);
   assert.equal(isAllowedModerationDecision("removed"), true);
-  assert.equal(isAllowedModerationDecision("pending"), false);
+  assert.equal(isAllowedModerationDecision("pending"), false);\n  assert.equal(isAllowedModerationDecision("approved"), false);
   assert.equal(isAllowedModerationDecision("delete-everything"), false);
 });
 
-test("approved posts are visible to learners", () => {
-  assert.equal(canSeeForumPost({ status: "approved", user_id: "author" }, { id: "reader" }), true);
+test("published posts are visible to learners", () => {
+  assert.equal(canSeeForumPost({ status: "published", user_id: "author" }, { id: "reader" }), true);
 });
 
 test("pending posts are visible only to their author or a moderator", () => {
