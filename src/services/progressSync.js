@@ -21,6 +21,43 @@ export async function loadCloudProgress(userId) {
   };
 }
 
+function firstRpcRow(data) {
+  if (Array.isArray(data)) return data[0] || null;
+  return data || null;
+}
+
+export async function loadDailyLessonUsage(userId) {
+  if (!isSupabaseConfigured || !userId) return null;
+  const { data, error } = await supabase.rpc("get_daily_lesson_usage");
+  if (error) throw error;
+  const row = firstRpcRow(data);
+  if (!row) throw new Error("The daily lesson allowance could not be read.");
+  return {
+    date: row.daily_date,
+    completedCount: Number(row.completed_count || 0),
+    limit: Number(row.lesson_limit || 5)
+  };
+}
+
+export async function recordDailyLessonCompletion(userId, lessonId) {
+  if (!isSupabaseConfigured || !userId) {
+    throw new Error("Sign in to use server-verified daily lesson tracking.");
+  }
+  const { data, error } = await supabase.rpc("complete_free_lesson", {
+    p_lesson_id: lessonId
+  });
+  if (error) throw error;
+  const row = firstRpcRow(data);
+  if (!row) throw new Error("The lesson completion could not be verified.");
+  return {
+    allowed: Boolean(row.allowed),
+    completedCount: Number(row.completed_count || 0),
+    limit: Number(row.lesson_limit || 5),
+    alreadyCounted: Boolean(row.already_counted),
+    date: new Date().toISOString().slice(0, 10)
+  };
+}
+
 export async function saveCloudProgress(userId, state) {
   if (!isSupabaseConfigured || !userId) return;
   const streak = state.streak || {};
