@@ -1,4 +1,5 @@
 import { isSupabaseConfigured, supabase } from "./supabase";
+import { isAllowedModerationDecision } from "../engine/moderation";
 
 export async function loadForumPosts(track = "all") {
   if (!isSupabaseConfigured) throw new Error("The community forum needs the Supabase backend configured.");
@@ -60,7 +61,7 @@ export async function loadForumReports() {
 
 export async function reviewForumPost(postId, status, note = "") {
   if (!isSupabaseConfigured) throw new Error("The community forum needs the Supabase backend configured.");
-  if (!["approved", "rejected", "removed"].includes(status)) {
+  if (!isAllowedModerationDecision(status)) {
     throw new Error("Invalid moderation decision.");
   }
   const { data: authData } = await supabase.auth.getUser();
