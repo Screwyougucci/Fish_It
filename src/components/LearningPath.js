@@ -1,10 +1,11 @@
 import React from "react";
+import AdBanner from "./AdBanner";
 import { SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
 const GREEN = "#A7FF35";
 const MUTED = "#91A18D";
 
-export default function LearningPath({ track, lessons, completed, xp, onOpen, onBack, BottomNav }) {
+export default function LearningPath({ track, lessons, completed, xp, onOpen, onBack, BottomNav, ageGroup, dailyLessonsRemaining = 5 }) {
   const count = lessons.filter((lesson) => completed?.[lesson.id]).length;
   return (
     <SafeAreaView style={styles.safe}>
@@ -18,6 +19,7 @@ export default function LearningPath({ track, lessons, completed, xp, onOpen, on
         <Text style={styles.eyebrow}>YOUR LEARNING ADVENTURE</Text>
         <Text style={styles.heading}>{track.name}</Text>
         <Text style={styles.description}>{track.description}</Text>
+        <Text style={styles.dailyAllowance}>{dailyLessonsRemaining} OF 5 FREE LESSONS LEFT TODAY</Text>
         <View style={styles.unit}><Text style={styles.eyebrow}>UNIT 1 • THE BASICS</Text><Text style={styles.muted}>{count}/{lessons.length} COMPLETE</Text></View>
         {lessons.map((lesson, index) => {
           const done = Boolean(completed?.[lesson.id]);
@@ -29,10 +31,12 @@ export default function LearningPath({ track, lessons, completed, xp, onOpen, on
                 <Text style={styles.kicker}>{done ? "COMPLETED" : locked ? "COMPLETE THE PREVIOUS LESSON" : index === 0 ? "START HERE" : "NEXT LESSON"}</Text>
                 <Text style={styles.title}>{lesson.title}</Text>
                 <Text style={styles.lessonDescription}>{lesson.explanation}</Text>
+                <Text style={styles.lessonMeta}>8 QUESTION MASTERY CHECK  •  ABOUT 10–15 MIN</Text>
               </TouchableOpacity>
             </View>
           );
         })}
+        {ageGroup === "adult" ? <View style={styles.adSlot}><Text style={styles.adLabel}>ADVERTISEMENT</Text><AdBanner ageGroup={ageGroup} /></View> : null}
       </ScrollView>
       {BottomNav ? <BottomNav screen="path" /> : null}
     </SafeAreaView>
@@ -50,6 +54,7 @@ const styles = StyleSheet.create({
   eyebrow: { color: GREEN, fontSize: 9, fontWeight: "900", letterSpacing: 1.5 },
   heading: { color: "#F4F8F0", fontSize: 30, fontWeight: "900", marginTop: 9 },
   description: { color: "#AAB7A4", fontSize: 12, lineHeight: 19, marginTop: 6 },
+  dailyAllowance: { color: GREEN, fontSize: 8, fontWeight: "900", letterSpacing: 1, marginTop: 12 },
   unit: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 27, marginBottom: 14 },
   muted: { color: MUTED, fontSize: 9 },
   nodeRow: { flexDirection: "row", alignItems: "center", marginBottom: 12 },
@@ -61,5 +66,8 @@ const styles = StyleSheet.create({
   cardLocked: { opacity: 0.5 },
   kicker: { color: GREEN, fontSize: 8, fontWeight: "900", letterSpacing: 1.1 },
   title: { color: "#F1F5ED", fontSize: 14, fontWeight: "800", marginTop: 5 },
-  lessonDescription: { color: MUTED, fontSize: 10, lineHeight: 15, marginTop: 5 }
+  lessonDescription: { color: MUTED, fontSize: 10, lineHeight: 15, marginTop: 5 },
+  lessonMeta: { color: "#D4C58D", fontSize: 8, fontWeight: "900", marginTop: 9, letterSpacing: 0.5 },
+  adSlot: { borderWidth: 1, borderColor: "#263321", borderRadius: 12, padding: 10, marginTop: 18, alignItems: "center" },
+  adLabel: { color: MUTED, fontSize: 8, fontWeight: "900", letterSpacing: 1 }
 });
