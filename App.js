@@ -10,9 +10,12 @@ import { ADVANCED_CAREER_LESSONS } from "./src/lessons/advancedCareerLessons";
 import SkillTree from "./src/components/SkillTree";
 import { EXTRA_LESSONS } from "./src/lessons/extraLessons";
 import LearningPath from "./src/components/LearningPath";
+import QuizLesson from "./src/components/QuizLesson";
+import LessonComplete from "./src/components/LessonComplete";
 import StreakCalendar from "./src/components/StreakCalendar";
 import { checkCodeLesson, checkQuiz } from "./src/engine/checker";
-import { recordLearningDay } from "./src/engine/streaks";
+import { localDateKey, recordLearningDay } from "./src/engine/streaks";
+import { canEarnDailyRewardedBonus, grantDailyRewardedBonus } from "./src/engine/adRewards";
 import { canModerate } from "./src/engine/moderation";
 import { isSupabaseConfigured, supabase } from "./src/services/supabase";
 import { registerWithEmail, signInWithEmail, signInWithGoogle, signOut } from "./src/services/auth";
@@ -233,7 +236,15 @@ export default function App() {
   const submitQuiz = () => {
     const result = checkQuiz(selectedAnswer, lesson.quiz);
     setQuizResult(result);
-    if (result.ok) completeLesson();
+    if (result.ok) {
+      completeLesson();
+      setScreen("lessonComplete");
+    }
+  };
+
+  const claimRewardedBonus = () => {
+    const today = localDateKey();
+    setState((current) => grantDailyRewardedBonus(current, today).state);
   };
 
   const runCode = async () => {
@@ -433,50 +444,38 @@ export default function App() {
     return <LearningPath track={selectedTrack} lessons={CAREER_LESSONS[selectedTrack.id] || LESSONS[selectedTrack.id] || []} completed={state.completed} xp={state.xp || 0} onOpen={openLesson} onBack={() => setScreen("home")} />;
   }
 
+  if (screen === "lessonComplete" && selectedTrack && lesson) {
+    return (
+      <LessonComplete
+        trackName={selectedTrack.name}
+        lessonTitle={lesson.title}
+        xp={10}
+        canEarnRewardedBonus={canEarnDailyRewardedBonus(state, localDateKey())}
+        onRewardEarned={claimRewardedBonus}
+        onContinue={() => setScreen("path")}
+      />
+    );
+  }
+
   if (screen === "lesson" && selectedTrack && lesson) {
     return (
-      <SafeAreaView style={styles.safe}>
-        <StatusBar barStyle="light-content" />
-        <View style={styles.topBar}>
-          <TouchableOpacity onPress={() => setScreen("path")}><Text style={styles.backText}>‹  PATH</Text></TouchableOpacity>
-          <Text style={styles.brandSmall}>FISH<Text style={styles.green}>_IT</Text></Text>
-          <Text style={styles.xpPill}>⚡ {state.xp} XP</Text>
-        </View>
-        <ScrollView contentContainerStyle={styles.lessonContent}>
-          <Text style={styles.eyebrow}>{selectedTrack.name.toUpperCase()}  •  STEP {lessonIndex + 1}</Text>
-          <Text style={styles.lessonTitle}>{lesson.title}</Text>
-          <View style={styles.lessonProgress}><View style={[styles.lessonProgressFill, { width: state.completed?.[lesson.id] ? "100%" : "35%" }]} /></View>
-          <View style={styles.panel}>
-            <Text style={styles.sectionTitle}>LEARN</Text>
-            <Text style={styles.body}>{lesson.explanation}</Text>
-          </View>
-          <View style={styles.panel}>
-            <Text style={styles.sectionTitle}>YOUR MISSION</Text>
-            <Text style={styles.body}>{lesson.task}</Text>
-            {lesson.project && <Button title="＋  CREATE THIS AS MY PROJECT" onPress={startProjectFromLesson} />}
-          </View>
-          <View style={styles.panel}>
-            <Text style={styles.sectionTitle}>TRY IT YOURSELF</Text>
-            <TextInput value={code} onChangeText={(value) => { setCode(value); setCodeResult(null); }} multiline autoCapitalize="none" autoCorrect={false} spellCheck={false} textAlignVertical="top" style={styles.editor} accessibilityLabel="Code editor" />
-            <Button title="▶  CHECK MY CODE" onPress={runCode} secondary />
-            {codeResult && <Text style={codeResult.ok ? styles.success : styles.notice}>{codeResult.message}</Text>}
-          </View>
-          <View style={styles.panel}>
-            <Text style={styles.sectionTitle}>QUICK CHALLENGE</Text>
-            <Text style={styles.question}>{lesson.quiz.question}</Text>
-            {lesson.quiz.options.map((option, index) => (
-              <TouchableOpacity key={index} onPress={() => { setSelectedAnswer(index); setQuizResult(null); }} style={[styles.option, selectedAnswer === index && styles.optionActive]}>
-                <Text style={styles.optionLetter}>{String.fromCharCode(65 + index)}</Text><Text style={styles.optionText}>{option}</Text>
-              </TouchableOpacity>
-            ))}
-            <Button title="CHECK ANSWER" onPress={submitQuiz} disabled={selectedAnswer === null} />
-            {quizResult && <Text style={quizResult.ok ? styles.success : styles.notice}>{quizResult.message}</Text>}
-            {state.completed?.[lesson.id] && <Text style={styles.success}>✓ Lesson completed • +10 XP earned</Text>}
-          </View>
-          <Text style={styles.footerNote}>Keep going. Every expert started as a beginner.</Text>
-        </ScrollView>
-        <BottomNav screen={screen} setScreen={setScreen} />
-      </SafeAreaView>
+      <QuizLesson
+        track={selectedTrack}
+        lesson={lesson}
+        lessonIndex={lessonIndex}
+        totalLessons={lessons.length}
+        xp={state.xp || 0}
+        selectedAnswer={selectedAnswer}
+        quizResult={quizResult}
+        onSelectAnswer={(index) => { setSelectedAnswer(index); setQuizResult(null); }}
+        onSubmit={submitQuiz}
+        code={code}
+        onChangeCode={(value) => { setCode(value); setCodeResult(null); }}
+        codeResult={codeResult}
+        onRunCode={runCode}
+        onCreateProject={startProjectFromLesson}
+        alreadyCompleted={Boolean(state.completed?.[lesson.id])}
+      />
     );
   }
 
@@ -500,6 +499,7 @@ export default function App() {
               <Stat value={String(state.streak?.longestStreak || 0)} label="BEST STREAK" />
             </View>
             <StreakCalendar activityDates={state.streak?.activityDates || []} />
+            {state.unlockedBadges?.includes("rewarded-builder") && <Text style={styles.success}>🏅 BUILDER BADGE UNLOCKED</Text>}
             <View style={styles.progressHeader}><Text style={styles.progressLabel}>OVERALL PROGRESS</Text><Text style={styles.progressValue}>{progress}%</Text></View>
             <View style={styles.progressTrack}><View style={[styles.progressFill, { width: progress + "%" }]} /></View>
           </View>
