@@ -9,6 +9,7 @@ import LearningPath from "./src/components/LearningPath";
 import StreakCalendar from "./src/components/StreakCalendar";
 import { checkCodeLesson, checkQuiz } from "./src/engine/checker";
 import { recordLearningDay } from "./src/engine/streaks";
+import { canModerate } from "./src/engine/moderation";
 import { isSupabaseConfigured, supabase } from "./src/services/supabase";
 import { registerWithEmail, signInWithEmail, signInWithGoogle, signOut } from "./src/services/auth";
 import { createForumPost, loadForumPosts, reportForumPost, loadModerationQueue, loadForumReports, reviewForumPost } from "./src/services/community";
@@ -136,7 +137,7 @@ export default function App() {
   const totalLessons = Object.values(LESSONS).reduce((sum, list) => sum + list.length, 0);
   const progress = Math.round((completedCount / Math.max(totalLessons, 1)) * 100);
   const isSignedIn = Boolean(authSession?.user);
-  const isModerator = authSession?.user?.app_metadata?.role === "moderator";
+  const isModerator = canModerate(authSession?.user);
 
   const openTrack = (track) => {
     setSelectedTrack(track);
