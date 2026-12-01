@@ -1,5 +1,6 @@
 import React from "react";
 import AdBanner from "./AdBanner";
+import { ADULT_ADS_ENABLED } from "../services/ads";
 import { SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
 const GREEN = "#A7FF35";
@@ -36,7 +37,7 @@ export default function LearningPath({ track, lessons, completed, xp, onOpen, on
             </View>
           );
         })}
-        {ageGroup === "adult" ? <View style={styles.adSlot}><Text style={styles.adLabel}>ADVERTISEMENT</Text><AdBanner ageGroup={ageGroup} /></View> : null}
+        {ageGroup === "adult" && ADULT_ADS_ENABLED ? <View style={styles.adSlot}><Text style={styles.adLabel}>ADVERTISEMENT</Text><AdBanner ageGroup={ageGroup} /></View> : null}
       </ScrollView>
       {BottomNav ? <BottomNav screen="path" /> : null}
     </SafeAreaView>
