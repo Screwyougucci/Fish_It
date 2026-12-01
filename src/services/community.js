@@ -36,3 +36,40 @@ export async function reportForumPost(postId, reason) {
   });
   if (error) throw error;
 }
+
+export async function loadModerationQueue() {
+  if (!isSupabaseConfigured) throw new Error("The community forum needs the Supabase backend configured.");
+  const { data, error } = await supabase.from("forum_posts")
+    .select("id, title, body, track, status, created_at, profiles(username)")
+    .eq("status", "pending")
+    .order("created_at", { ascending: true })
+    .limit(100);
+  if (error) throw error;
+  return data || [];
+}
+
+export async function loadForumReports() {
+  if (!isSupabaseConfigured) throw new Error("The community forum needs the Supabase backend configured.");
+  const { data, error } = await supabase.from("forum_reports")
+    .select("id, reason, created_at, forum_posts!inner(id, title, body, status)")
+    .order("created_at", { ascending: false })
+    .limit(100);
+  if (error) throw error;
+  return data || [];
+}
+
+export async function reviewForumPost(postId, status, note = "") {
+  if (!isSupabaseConfigured) throw new Error("The community forum needs the Supabase backend configured.");
+  if (!["approved", "rejected", "removed"].includes(status)) {
+    throw new Error("Invalid moderation decision.");
+  }
+  const { data: authData } = await supabase.auth.getUser();
+  if (!authData?.user) throw new Error("Sign in with a moderator account.");
+  const { error } = await supabase.from("forum_posts").update({
+    status,
+    moderation_note: note.trim() || null,
+    reviewed_by: authData.user.id,
+    reviewed_at: new Date().toISOString()
+  }).eq("id", postId);
+  if (error) throw error;
+}
