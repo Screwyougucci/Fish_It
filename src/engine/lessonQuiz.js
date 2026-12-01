@@ -7,7 +7,7 @@ function cleanText(value, fallback = "") {
 function shortSentence(value, maxLength = 150) {
   const text = cleanText(value);
   if (!text) return "Break the task into a small step, try it, and check what happens.";
-  const first = text.split(/(?<=[.!?])\s+/)[0] || text;
+  const first = (text.match(/^[^.!?]+[.!?]?/) || [text])[0];
   return first.length > maxLength ? first.slice(0, maxLength - 1).trimEnd() + "…" : first;
 }
 
