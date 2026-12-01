@@ -1,5 +1,9 @@
 name: Fish_It CI
 
+concurrency:
+  group: fish-it-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [main, "feature/**"]
@@ -22,3 +26,5 @@ jobs:
         run: npm test
       - name: Verify Android JavaScript bundle
         run: npx expo export --platform android
+      - name: Verify Android native config plugins
+        run: npx expo prebuild --platform android --no-install

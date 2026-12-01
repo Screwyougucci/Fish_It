@@ -13,7 +13,8 @@ Fish_It is a beginner-friendly coding education app built with React Native and 
 - Supabase email/password accounts and Google OAuth integration
 - Cloud progress synchronization for signed-in learners
 - Help center and community forum UI
-- Forum topic filtering and user-submitted post reports
+- Forum topic filtering, pending-post moderation, and user-submitted reports
+- Google AdMob banner integration using Google's official test ad units during development
 - Dark black and toxic-green visual theme
 
 ## Run locally
@@ -22,16 +23,17 @@ Requirements: Node.js 20.19.4 or newer.
 
 ```powershell
 npm install
-npx expo start
+npx expo prebuild
+npx expo run:android
 ```
 
-Scan the QR code with a development build, or run an Android emulator. Native Google OAuth uses the `fishit://auth/callback` deep-link scheme. For production OAuth, configure a development build rather than relying on Expo Go.
+This project includes native AdMob code, so **Expo Go is not supported**. Build and install the Android development app with `npx expo run:android`; for later sessions, start Metro with `npx expo start` and open the installed development build. Native Google OAuth uses the `fishit://auth/callback` deep-link scheme.
 
 ## Backend setup (Supabase)
 
 1. Create a Supabase project.
 2. Run the SQL in `supabase/schema.sql` using the Supabase SQL Editor.
-3. Copy `.env.example` to `.env` and fill in the project URL and anon/public key.
+3. Copy `.env.example` to `.env` and fill in the project URL and anon/public key. Before testing AdMob, explicitly set `EXPO_PUBLIC_ADS_AUDIENCE=children` or `EXPO_PUBLIC_ADS_AUDIENCE=general` only after deciding the app's intended audience; ads remain disabled while this is unset.
 4. Enable Email authentication in Supabase.
 5. Enable Google as an OAuth provider and configure the Google client credentials in Supabase.
 6. Add `fishit://auth/callback` to the allowed redirect URLs in Supabase.
@@ -49,11 +51,11 @@ The next backend milestone is an isolated runner with per-language containers, s
 
 ## Forum and moderation
 
-The forum uses Supabase tables with Row Level Security. Signed-in learners can publish posts and submit reports. Reports are stored for moderator review; an actual moderator dashboard, moderation staffing, automated abuse controls, and deletion/appeal workflow are still required before a public launch.
+The forum uses Supabase tables with Row Level Security. Signed-in learners can submit posts, but all new posts are stored as `pending` and are hidden from the public forum until a moderator approves them. Authors can see their own pending posts. Reports are stored for moderator review. Moderator access is controlled by the trusted Supabase `app_metadata.role = moderator` claim; never grant this role from client-editable user metadata. To review content, assign the moderator claim through trusted server/admin tooling; moderators can then approve, reject, or remove posts in the app's Community screen. Moderator staffing, automated abuse controls, and a formal appeal workflow are still required before public launch.
 
 ## Ads and subscriptions
 
-Ad placements are currently visual placeholders only. No live ad SDK is active. Before enabling ads, choose an ad provider, create app IDs and ad-unit IDs, configure consent and age-appropriate/non-personalized advertising, use test ads during development, and verify the provider's current Google Play Families and privacy requirements. Do not ship production ads with test IDs.
+Google AdMob is integrated through `react-native-google-mobile-ads` and the app currently uses Google's official sample app IDs and banner test unit IDs only. The native SDK requires an Expo development build; Expo Go is not supported. Before release, create Fish_It's AdMob app IDs and banner ad units, replace the sample IDs in `app.json` and the test unit selection in `src/components/AdBanner.js`, configure and test Google's UMP privacy messages in AdMob, confirm the app's intended audience and child-directed treatment with the correct Google Play declarations, and verify current privacy and Families policies. The app currently fails closed unless `EXPO_PUBLIC_ADS_AUDIENCE` is explicitly set to `children` or `general` and UMP confirms that ad requests are allowed. Requests use G-rated, non-personalized test ads; the child-directed flag is sent only when the publisher explicitly selects `children`. The app does not set the separate under-age-of-consent flag. Never click production ads during testing or ship Google's sample IDs.
 
 The planned Pro subscription and daily free limits are not implemented yet.
 
@@ -61,7 +63,7 @@ The planned Pro subscription and daily free limits are not implemented yet.
 
 - The app's lesson editor is a basic multiline input, not yet a syntax-highlighting editor.
 - The code runner is not connected.
-- Forum reports are collected, but no moderator console exists yet.
+- The in-app moderator queue is available only to trusted accounts with `app_metadata.role = moderator`; role assignment is a manual Supabase admin task.
 - Streak calendar visualization and reminder notifications are not implemented.
 - Ads, subscriptions, purchase validation, and daily lesson limits are not implemented.
 - The current lesson curriculum is an initial beginner sequence, not a complete course.
