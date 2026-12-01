@@ -39,7 +39,7 @@ test("advanced lessons exist in every career and have valid assessment content",
       assert.ok(item.id && item.title && item.stage);
       assert.ok(item.explanation.length >= 100, item.id + " needs a substantive explanation");
       assert.ok(item.task.length >= 20, item.id + " needs a practical task");
-      assert.equal(item.quiz.options.length, 4);
+      assert.equal(item.quiz.options.length, 4, item.id + " must have exactly four quiz options");
       assert.ok(item.quiz.answer >= 0 && item.quiz.answer < 4);
     }
   }
