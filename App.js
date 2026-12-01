@@ -6,6 +6,8 @@ import {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { TRACKS, LESSONS } from "./src/lessons/lessons";
 import { CAREER_TRACKS, CAREER_LESSONS } from "./src/lessons/careerPaths";
+import { ADVANCED_CAREER_LESSONS } from "./src/lessons/advancedCareerLessons";
+import SkillTree from "./src/components/SkillTree";
 import { EXTRA_LESSONS } from "./src/lessons/extraLessons";
 import LearningPath from "./src/components/LearningPath";
 import StreakCalendar from "./src/components/StreakCalendar";
@@ -20,6 +22,18 @@ import AdBanner from "./src/components/AdBanner";
 import { createProjectId, normalizeTechStack, validateProject, visibleProjectsForUser } from "./src/engine/projects";
 import { loadUserProjects, saveUserProjects, deleteUserProject } from "./src/services/projects";
 
+
+// Merge advanced career lessons before each existing capstone, preserving the capstone as the final milestone.
+for (const [trackId, additions] of Object.entries(ADVANCED_CAREER_LESSONS)) {
+  const existing = CAREER_LESSONS[trackId] || [];
+  const existingIds = new Set(existing.map((item) => item.id));
+  const unique = additions.filter((item) => !existingIds.has(item.id));
+  if (unique.length) {
+    const capstone = existing.at(-1)?.project ? existing.at(-1) : null;
+    const core = capstone ? existing.slice(0, -1) : existing;
+    CAREER_LESSONS[trackId] = [...core, ...unique, ...(capstone ? [capstone] : [])];
+  }
+}
 
 // Merge the expanded language lessons once, while remaining safe during Fast Refresh.
 for (const [trackId, additions] of Object.entries(EXTRA_LESSONS)) {
@@ -411,6 +425,10 @@ export default function App() {
     return <SafeAreaView style={styles.safe}><View style={styles.loading}><ActivityIndicator color={GREEN} /><Text style={styles.muted}>Loading your learning journey…</Text></View></SafeAreaView>;
   }
 
+  if (screen === "skillTree") {
+    return <SkillTree tracks={CAREER_TRACKS} lessonsByTrack={CAREER_LESSONS} completed={state.completed} xp={state.xp || 0} onOpenTrack={openTrack} onBack={() => setScreen("home")} />;
+  }
+
   if (screen === "path" && selectedTrack) {
     return <LearningPath track={selectedTrack} lessons={CAREER_LESSONS[selectedTrack.id] || LESSONS[selectedTrack.id] || []} completed={state.completed} xp={state.xp || 0} onOpen={openLesson} onBack={() => setScreen("home")} />;
   }
@@ -505,6 +523,11 @@ export default function App() {
           })}
 
           
+          <View style={styles.panel}>
+            <Text style={styles.sectionTitle}>YOUR DEVELOPER SKILL TREE</Text>
+            <Text style={styles.body}>Follow connected milestones from beginner foundations through advanced engineering. Unlock each next skill by completing its prerequisite.</Text>
+            <Button title="OPEN SKILL TREE  →" onPress={() => setScreen("skillTree")} />
+          </View>
           <View style={styles.sectionHeader}><Text style={styles.sectionHeading}>BECOME A DEVELOPER</Text><Text style={styles.trackCount}>5 CAREER PATHS</Text></View>
           <Text style={styles.body}>Choose a destination. Each path starts from zero and builds toward real portfolio projects.</Text>
           {CAREER_TRACKS.map((track) => {
