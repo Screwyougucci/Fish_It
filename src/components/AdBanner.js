@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { View } from "react-native";
-import { BannerAd, BannerAdSize, TestIds } from "react-native-google-mobile-ads";
+import { BannerAd, BannerAdSize } from "react-native-google-mobile-ads";
 import { AD_UNIT_IDS, initializeAdsAfterConsent } from "../services/ads";
 
 export default function AdBanner() {
@@ -18,12 +18,12 @@ export default function AdBanner() {
     return () => { mounted = false; };
   }, []);
 
-  if (!ready || failed) return null;
+  if (!ready || failed || !AD_UNIT_IDS.banner) return null;
 
   return (
     <View style={{ alignItems: "center", minHeight: 50, justifyContent: "center", marginTop: 8 }}>
       <BannerAd
-        unitId={AD_UNIT_IDS.banner || TestIds.ADAPTIVE_BANNER}
+        unitId={AD_UNIT_IDS.banner}
         size={BannerAdSize.BANNER}
         requestOptions={{ requestNonPersonalizedAdsOnly: true }}
         onAdFailedToLoad={() => setFailed(true)}
