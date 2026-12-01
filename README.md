@@ -13,7 +13,8 @@ Fish_It is a beginner-friendly coding education app built with React Native and 
 - Supabase email/password accounts and Google OAuth integration
 - Cloud progress synchronization for signed-in learners
 - Help center and community forum UI
-- Forum topic filtering and user-submitted post reports
+- Forum topic filtering, pending-post moderation, and user-submitted reports
+- Google AdMob banner integration using Google's official test ad units during development
 - Dark black and toxic-green visual theme
 
 ## Run locally
@@ -49,11 +50,11 @@ The next backend milestone is an isolated runner with per-language containers, s
 
 ## Forum and moderation
 
-The forum uses Supabase tables with Row Level Security. Signed-in learners can publish posts and submit reports. Reports are stored for moderator review; an actual moderator dashboard, moderation staffing, automated abuse controls, and deletion/appeal workflow are still required before a public launch.
+The forum uses Supabase tables with Row Level Security. Signed-in learners can submit posts, but all new posts are stored as `pending` and are hidden from the public forum until a moderator approves them. Authors can see their own pending posts. Reports are stored for moderator review. Moderator access is controlled by the trusted Supabase `app_metadata.role = moderator` claim; never grant this role from client-editable user metadata. To approve or reject content, assign the moderator claim through trusted server/admin tooling and update the post's `status` in the Supabase dashboard. A purpose-built moderator dashboard, staffing, automated abuse controls, and deletion/appeal workflow are still required before public launch.
 
 ## Ads and subscriptions
 
-Ad placements are currently visual placeholders only. No live ad SDK is active. Before enabling ads, choose an ad provider, create app IDs and ad-unit IDs, configure consent and age-appropriate/non-personalized advertising, use test ads during development, and verify the provider's current Google Play Families and privacy requirements. Do not ship production ads with test IDs.
+Google AdMob is integrated through `react-native-google-mobile-ads` and the app currently uses Google's official sample app IDs and banner test unit IDs only. The native SDK requires an Expo development build; Expo Go is not supported. Before release, create Fish_It's AdMob app IDs and banner ad units, replace the sample IDs in `app.json` and the test unit selection in `src/components/AdBanner.js`, integrate and test Google's UMP consent flow, declare the correct audience/child-directed settings in AdMob and Google Play Console, and verify current privacy and Families policies. Never click production ads during testing or ship Google's sample IDs.
 
 The planned Pro subscription and daily free limits are not implemented yet.
 
