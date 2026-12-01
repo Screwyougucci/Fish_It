@@ -8,8 +8,8 @@ import mobileAds, {
   TestIds
 } from "react-native-google-mobile-ads";
 
-// Google's public demo banner ID is deliberately used on every build until
-// Fish_It has its own reviewed AdMob account and production ad-unit IDs.
+// Use Google's public demo banner ID on every build until Fish_It has
+// reviewed production IDs and a release-specific advertising configuration.
 const TEST_BANNER_ID = TestIds.ADAPTIVE_BANNER;
 
 export default function AdBanner() {
@@ -18,16 +18,18 @@ export default function AdBanner() {
 
   useEffect(() => {
     let mounted = true;
+
     async function prepareAds() {
       try {
-        // UMP checks the user's consent state on each app launch and displays
-        // a configured privacy form when Google determines one is required.
+        // UMP checks consent each launch and displays a configured privacy
+        // message when Google determines one is required.
         await AdsConsent.gatherConsent();
         const consent = await AdsConsent.getConsentInfo();
         if (!consent.canRequestAds) {
           if (mounted) setFailed(true);
           return;
         }
+
         await mobileAds().setRequestConfiguration({
           maxAdContentRating: MaxAdContentRating.G,
           tagForChildDirectedTreatment: true,
@@ -37,10 +39,25 @@ export default function AdBanner() {
         await mobileAds().initialize();
         if (mounted) setReady(true);
       } catch {
-        // Fail closed: never request an ad if consent/setup cannot be checked.
+        // Fail closed: do not request ads if consent or SDK setup fails.
         if (mounted) setFailed(true);
       }
     }
+
     prepareAds();
     return () => { mounted = false; };
   }, []);
+
+  if (!ready || failed) return null;
+
+  return (
+    <View style={{ alignItems: "center", minHeight: 50, justifyContent: "center", marginTop: 8 }}>
+      <BannerAd
+        unitId={TEST_BANNER_ID}
+        size={BannerAdSize.BANNER}
+        requestOptions={{ requestNonPersonalizedAdsOnly: true }}
+        onAdFailedToLoad={() => setFailed(true)}
+      />
+    </View>
+  );
+}
