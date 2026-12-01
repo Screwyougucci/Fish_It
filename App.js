@@ -477,7 +477,7 @@ export default function App() {
             <View style={styles.progressTrack}><View style={[styles.progressFill, { width: progress + "%" }]} /></View>
           </View>
 
-          <View style={styles.sectionHeader}><Text style={styles.sectionHeading}>YOUR COURSES</Text><Text style={styles.trackCount}>8 LANGUAGES</Text></View>
+          <View style={styles.sectionHeader}><Text style={styles.sectionHeading}>YOUR COURSES</Text><Text style={styles.trackCount}>8 TECH TRACKS</Text></View>
           {TRACKS.map((track, index) => {
             const trackLessons = LESSONS[track.id] || [];
             const done = trackLessons.filter((item) => state.completed?.[item.id]).length;
