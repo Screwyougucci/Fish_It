@@ -79,7 +79,7 @@ drop policy if exists "Authors can delete their own pending posts" on public.for
 
 create policy "Readers see approved posts and moderators see the queue"
 on public.forum_posts for select to authenticated
-using (status = 'approved' or (auth.jwt() -> 'app_metadata' ->> 'role') = 'moderator');
+using (status = 'approved' or (auth.uid() = user_id and status = 'pending') or (auth.jwt() -> 'app_metadata' ->> 'role') = 'moderator');
 create policy "New forum posts always enter moderation"
 on public.forum_posts for insert to authenticated
 with check (auth.uid() = user_id and status = 'pending');
