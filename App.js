@@ -13,6 +13,7 @@ import { isSupabaseConfigured, supabase } from "./src/services/supabase";
 import { registerWithEmail, signInWithEmail, signInWithGoogle, signOut } from "./src/services/auth";
 import { createForumPost, loadForumPosts, reportForumPost } from "./src/services/community";
 import { loadCloudProgress, saveCloudProgress } from "./src/services/progressSync";
+import AdBanner from "./src/components/AdBanner";
 
 const GREEN = "#A7FF35";
 const MUTED = "#91A18D";
@@ -218,8 +219,8 @@ export default function App() {
     try {
       await createForumPost({ title: postTitle, body: postBody, track: postCategory });
       setPostTitle(""); setPostBody("");
-      setNotice("Your post was published.");
       await refreshForum();
+      setNotice("Your post was submitted for moderator approval. It will appear in the public forum after review.");
     } catch (error) { setNotice(error.message); }
     finally { setBusy(false); }
   };
@@ -335,9 +336,9 @@ export default function App() {
           })}
 
           <View style={styles.adSlot}>
-            <Text style={styles.adLabel}>SPONSORED</Text>
-            <Text style={styles.adTitle}>A little support keeps Fish_It growing.</Text>
-            <Text style={styles.adCopy}>Ad placement reserved. Real ads will appear after the advertising account and child-safety settings are configured.</Text>
+            <Text style={styles.adLabel}>ADVERTISEMENT • GOOGLE ADMOB TEST</Text>
+            <AdBanner />
+            <Text style={styles.adCopy}>Test ads only. Production ads stay disabled until AdMob account IDs, consent, and age-appropriate settings are configured.</Text>
           </View>
           <Text style={styles.footerNote}>FISH_IT • BUILT FOR CURIOUS MINDS</Text>
         </ScrollView>
@@ -424,7 +425,7 @@ export default function App() {
           </View>
           {posts.length === 0 ? <View style={styles.panel}><Text style={styles.body}>No posts loaded yet. Connect the community backend and refresh to see discussions.</Text></View> : posts.map((post) => (
             <View key={post.id} style={styles.panel}>
-              <Text style={styles.eyebrow}>{post.track?.toUpperCase()} • {post.profiles?.username || "Learner"}</Text>
+              <Text style={styles.eyebrow}>{post.track?.toUpperCase()} • {post.profiles?.username || "Learner"} • {(post.status || "approved").toUpperCase()}</Text>
               <Text style={styles.question}>{post.title}</Text>
               <Text style={styles.body}>{post.body}</Text>
               {isSignedIn && <TouchableOpacity onPress={() => askReport(post)}><Text style={styles.linkText}>REPORT POST</Text></TouchableOpacity>}
