@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { Platform, View } from "react-native";
+import { View } from "react-native";
 import mobileAds, {
+  AdsConsent,
   BannerAd,
   BannerAdSize,
   MaxAdContentRating,
@@ -17,33 +18,29 @@ export default function AdBanner() {
 
   useEffect(() => {
     let mounted = true;
-    mobileAds()
-      .setRequestConfiguration({
-        maxAdContentRating: MaxAdContentRating.G,
-        tagForChildDirectedTreatment: true,
-        tagForUnderAgeOfConsent: true,
-        testDeviceIdentifiers: ["EMULATOR"]
-      })
-      .then(() => mobileAds().initialize())
-      .then(() => {
+    async function prepareAds() {
+      try {
+        // UMP checks the user's consent state on each app launch and displays
+        // a configured privacy form when Google determines one is required.
+        await AdsConsent.gatherConsent();
+        const consent = await AdsConsent.getConsentInfo();
+        if (!consent.canRequestAds) {
+          if (mounted) setFailed(true);
+          return;
+        }
+        await mobileAds().setRequestConfiguration({
+          maxAdContentRating: MaxAdContentRating.G,
+          tagForChildDirectedTreatment: true,
+          tagForUnderAgeOfConsent: true,
+          testDeviceIdentifiers: ["EMULATOR"]
+        });
+        await mobileAds().initialize();
         if (mounted) setReady(true);
-      })
-      .catch(() => {
+      } catch {
+        // Fail closed: never request an ad if consent/setup cannot be checked.
         if (mounted) setFailed(true);
-      });
+      }
+    }
+    prepareAds();
     return () => { mounted = false; };
   }, []);
-
-  if (!ready || failed) return null;
-
-  return (
-    <View style={{ alignItems: "center", minHeight: 50, justifyContent: "center", marginTop: 8 }}>
-      <BannerAd
-        unitId={TEST_BANNER_ID}
-        size={BannerAdSize.BANNER}
-        requestOptions={{ requestNonPersonalizedAdsOnly: true }}
-        onAdFailedToLoad={() => setFailed(true)}
-      />
-    </View>
-  );
-}
