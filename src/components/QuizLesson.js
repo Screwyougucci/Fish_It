@@ -90,7 +90,7 @@ export default function QuizLesson({
             <Text style={styles.questionNumber}>{String(questionIndex + 1).padStart(2, "0")}</Text>
             <View style={styles.questionMeta}>
               <Text style={styles.questionType}>MASTERY CHECK</Text>
-              <Text style={styles.questionCount}>QUESTION {questionIndex + 1} OF {questions.length}  •  8 TOTAL
+              <Text style={styles.questionCount}>QUESTION {questionIndex + 1} OF {questions.length}  •  8 TOTAL</Text>
             </View>
           </View>
           <View style={styles.questionProgressTrack}>
