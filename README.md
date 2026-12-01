@@ -51,7 +51,7 @@ The next backend milestone is an isolated runner with per-language containers, s
 
 ## Forum and moderation
 
-The forum uses Supabase tables with Row Level Security. Signed-in learners can submit posts, but all new posts are stored as `pending` and are hidden from the public forum until a moderator approves them. Authors can see their own pending posts. Reports are stored for moderator review. Moderator access is controlled by the trusted Supabase `app_metadata.role = moderator` claim; never grant this role from client-editable user metadata. To approve or reject content, assign the moderator claim through trusted server/admin tooling and update the post's `status` in the Supabase dashboard. A purpose-built moderator dashboard, staffing, automated abuse controls, and deletion/appeal workflow are still required before public launch.
+The forum uses Supabase tables with Row Level Security. Signed-in learners can submit posts, but all new posts are stored as `pending` and are hidden from the public forum until a moderator approves them. Authors can see their own pending posts. Reports are stored for moderator review. Moderator access is controlled by the trusted Supabase `app_metadata.role = moderator` claim; never grant this role from client-editable user metadata. To review content, assign the moderator claim through trusted server/admin tooling; moderators can then approve, reject, or remove posts in the app's Community screen. Moderator staffing, automated abuse controls, and a formal appeal workflow are still required before public launch.
 
 ## Ads and subscriptions
 
