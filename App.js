@@ -23,6 +23,7 @@ import { registerWithEmail, signInWithEmail, signInWithGoogle, signOut } from ".
 import { createForumPost, loadForumPosts, reportForumPost, loadModerationQueue, loadForumReports, reviewForumPost } from "./src/services/community";
 import { loadCloudProgress, saveCloudProgress } from "./src/services/progressSync";
 import AdBanner from "./src/components/AdBanner";
+import { ADULT_ADS_ENABLED } from "./src/services/ads";
 import { createProjectId, normalizeTechStack, validateProject, visibleProjectsForUser } from "./src/engine/projects";
 import { loadUserProjects, saveUserProjects, deleteUserProject } from "./src/services/projects";
 
@@ -552,7 +553,7 @@ export default function App() {
             <Button title="＋  CREATE A PROJECT" onPress={startNewProject} />
           </View>
 
-          {state.ageGroup === "adult" && (
+          {state.ageGroup === "adult" && ADULT_ADS_ENABLED && (
             <View style={styles.adSlot}>
               <Text style={styles.adLabel}>ADVERTISEMENT</Text>
               <AdBanner ageGroup={state.ageGroup} />
