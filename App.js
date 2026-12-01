@@ -390,7 +390,7 @@ export default function App() {
   }
 
   if (screen === "path" && selectedTrack) {
-    return <LearningPath track={selectedTrack} lessons={LESSONS[selectedTrack.id] || []} completed={state.completed} xp={state.xp || 0} onOpen={openLesson} onBack={() => setScreen("home")} />;
+    return <LearningPath track={selectedTrack} lessons={CAREER_LESSONS[selectedTrack.id] || LESSONS[selectedTrack.id] || []} completed={state.completed} xp={state.xp || 0} onOpen={openLesson} onBack={() => setScreen("home")} />;
   }
 
   if (screen === "lesson" && selectedTrack && lesson) {
