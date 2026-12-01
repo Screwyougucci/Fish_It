@@ -6,8 +6,9 @@ Fish_It is a beginner-friendly coding education app built with React Native and 
 
 - Eight language and technical tracks: Python, HTML, CSS, JavaScript, Go, Ruby, Rust, and Cybersecurity
 - Five career programs: Developer Foundations, Frontend, Backend, Mobile Apps, and Full Stack
-- Six staged language and technical lessons per track, from first principles into intermediate concepts
-- Guided course paths with sequential lesson unlocking, staged skill progression, and capstone projects
+- Visual developer skill tree with five career branches, stage groupings, prerequisite locks, completion states, and per-path progress
+- Advanced career curriculum: three additional intermediate/advanced lessons per career path covering testing, code review, CI, TypeScript, performance, component testing, database transactions/indexes, observability, offline-first mobile, accessibility, release quality, API contracts, deployment, and system design
+- Guided course paths with sequential lesson unlocking, staged skill progression, advanced milestones, and capstone projects
 - Career programs that progress from absolute beginner concepts to portfolio-ready builds
 - Personal project workspace: create, edit, delete, track status, list technologies, and save project notes or code
 - Editable starter-code area and quiz feedback
@@ -86,6 +87,9 @@ GitHub Actions runs unit tests, exports the Android JavaScript bundle, and valid
 
 - `App.js` — app navigation, learning screens, accounts, help, and forum UI
 - `src/components/LearningPath.js` — guided lesson path component
+- `src/components/SkillTree.js` — visual career skill tree screen
+- `src/lessons/advancedCareerLessons.js` — intermediate and advanced career curriculum
+- `src/engine/skillTree.js` — prerequisite-aware skill tree and progress calculations
 - `src/lessons/lessons.js` — language tracks and starter lesson content\n- `src/lessons/extraLessons.js` — intermediate language and defensive-security lessons\n- `src/lessons/careerPaths.js` — staged developer career programs
 - `src/lessons/careerPaths.js` — staged developer career programs
 - `src/engine/checker.js` — lesson and quiz checking
