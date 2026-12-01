@@ -124,10 +124,25 @@ declare
 begin
   requested_username := new.raw_user_meta_data ->> 'username';
   if requested_username is not null
-     and requested_username ~ '^[A-Za-z0-9_]{3,20}$' then
-    insert into public.profiles (id, username)
-    values (new.id, requested_username)
-    on conflict (id) do nothing;
+     and requested_username ~ '^[A-Za-z0-9_]{3,20}
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+after insert on auth.users
+for each row execute procedure public.handle_new_user();
+ then
+    begin
+      insert into public.profiles (id, username)
+      values (new.id, requested_username)
+      on conflict (id) do nothing;
+    exception when unique_violation then
+      insert into public.profiles (id, username)
+      values (new.id, 'learner_' || substr(replace(new.id::text, '-', ''), 1, 12))
+      on conflict (id) do nothing;
+    end;
   end if;
   return new;
 end;
