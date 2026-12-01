@@ -1,7 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { evaluateLessonQuizAnswer, getLessonQuizQuestions } from "./lessonQuiz.js";
+import { evaluateLessonQuizAnswer, getLessonQuizQuestions, REQUIRED_QUESTIONS } from "./lessonQuiz.js";
 import { QUIZ_BANKS } from "../lessons/quizBanks.js";
+import { LESSONS } from "../lessons/lessons.js";
+import { EXTRA_LESSONS } from "../lessons/extraLessons.js";
+import { CAREER_LESSONS } from "../lessons/careerPaths.js";
+import { ADVANCED_CAREER_LESSONS } from "../lessons/advancedCareerLessons.js";
 
 const question = {
   question: "Which command displays text?",
@@ -11,16 +15,22 @@ const question = {
   explanation: "print() writes a value to standard output."
 };
 
-test("uses a multi-question lesson bank in order", () => {
-  const questions = getLessonQuizQuestions({ questions: [{ id: "one" }, { id: "two" }] });
-  assert.deepEqual(questions.map((item) => item.id), ["one", "two"]);
+test("uses a multi-question lesson bank in order and fills it to eight", () => {
+  const questions = getLessonQuizQuestions(
+    { questions: [{ id: "one" }, { id: "two" }, { id: "three" }] },
+    { id: "demo", title: "Demo", task: "Build a demo.", explanation: "A demo shows a result.", expectedOutput: "Ready" }
+  );
+  assert.equal(questions.length, REQUIRED_QUESTIONS);
+  assert.deepEqual(questions.slice(0, 3).map((item) => item.id), ["one", "two", "three"]);
 });
 
-test("keeps compatibility with existing one-question lessons", () => {
-  const questions = getLessonQuizQuestions(question);
-  assert.equal(questions.length, 1);
+test("keeps compatibility with existing one-question lessons and adds applied practice", () => {
+  const lesson = { id: "python-hello", title: "Hello Python", task: "Print a greeting.", explanation: "print displays output.", expectedOutput: "Hello" };
+  const questions = getLessonQuizQuestions(question, lesson);
+  assert.equal(questions.length, REQUIRED_QUESTIONS);
   assert.equal(questions[0].question, question.question);
   assert.equal(questions[0].answer, 1);
+  assert.ok(questions.some((item) => item.id === "python-hello-debug-approach"));
 });
 
 test("gives an explanation after a correct answer", () => {
@@ -50,19 +60,48 @@ test("rejects missing or out-of-range answers", () => {
 test("intro lesson banks contain three complete, uniquely identified questions", () => {
   assert.ok(Object.keys(QUIZ_BANKS).length >= 10);
   for (const [lessonId, questions] of Object.entries(QUIZ_BANKS)) {
-    assert.equal(questions.length, 3, lessonId + " should have three questions");
+    assert.equal(questions.length, 3, lessonId + " should have three authored questions");
     const ids = new Set();
-    for (const question of questions) {
-      assert.ok(question.id, lessonId + " question needs an id");
-      assert.ok(!ids.has(question.id), lessonId + " has duplicate question ids");
-      ids.add(question.id);
-      assert.ok(question.question.trim().length > 0);
-      assert.equal(question.options.length, 4);
-      assert.ok(Number.isInteger(question.answer));
-      assert.ok(question.answer >= 0 && question.answer < question.options.length);
-      assert.ok(question.hint.trim().length > 0);
-      assert.ok(question.explanation.trim().length > 0);
-      assert.ok(question.incorrectFeedback.trim().length > 0);
+    for (const item of questions) {
+      assert.ok(item.id, lessonId + " question needs an id");
+      assert.ok(!ids.has(item.id), lessonId + " has duplicate question ids");
+      ids.add(item.id);
+      assert.ok(item.question.trim().length > 0);
+      assert.equal(item.options.length, 4);
+      assert.ok(Number.isInteger(item.answer));
+      assert.ok(item.answer >= 0 && item.answer < item.options.length);
+      assert.ok(item.hint.trim().length > 0);
+      assert.ok(item.explanation.trim().length > 0);
+      assert.ok(item.incorrectFeedback.trim().length > 0);
     }
   }
+});
+
+test("every language, career, and advanced lesson has an eight-question mastery check", () => {
+  const allLists = [
+    ...Object.values(LESSONS),
+    ...Object.values(EXTRA_LESSONS),
+    ...Object.values(CAREER_LESSONS),
+    ...Object.values(ADVANCED_CAREER_LESSONS)
+  ];
+  let checked = 0;
+  for (const list of allLists) {
+    for (const lesson of list) {
+      const quiz = QUIZ_BANKS[lesson.id]
+        ? { ...lesson.quiz, questions: QUIZ_BANKS[lesson.id] }
+        : lesson.quiz;
+      const questions = getLessonQuizQuestions(quiz, lesson);
+      assert.equal(questions.length, REQUIRED_QUESTIONS, lesson.id + " should have eight questions");
+      const ids = new Set(questions.map((item) => item.id));
+      assert.equal(ids.size, REQUIRED_QUESTIONS, lesson.id + " should have unique question IDs");
+      for (const item of questions) {
+        assert.equal(item.options.length, 4, lesson.id + " needs four answer options");
+        assert.ok(Number.isInteger(item.answer) && item.answer >= 0 && item.answer < 4, lesson.id + " answer index is invalid");
+        assert.ok(item.hint, lesson.id + " question is missing a hint");
+        assert.ok(item.explanation, lesson.id + " question is missing an explanation");
+      }
+      checked += 1;
+    }
+  }
+  assert.ok(checked >= 75, "Expected the full lesson catalog to be checked");
 });
