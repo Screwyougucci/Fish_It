@@ -43,7 +43,7 @@ export const ADVANCED_CAREER_LESSONS = {
     lesson("frontend-component-tests", "Test Interactive Components", "Advanced", "8 · Frontend quality",
       "Component tests verify what users can observe: accessible names, visible text, enabled states, and responses to interaction. Prefer queries by role and label because they reflect how assistive technology finds controls. Test the important success and error states, and avoid tests that depend on fragile internal implementation details.",
       "Plan a component test for a save button: initial state, click behavior, disabled state while saving, and an error message.",
-      "const states = [\"idle\", \"saving\", \"saved\", \"error\"];\nconsole.log(states.join(\", "));",
+      "const states = [\"idle\", \"saving\", \"saved\", \"error\"];\nconsole.log(states.join(\", \"));",
       "idle, saving, saved, error", "Which query is generally most resilient for an accessible button?", ["Find by role and accessible name", "Find by generated CSS class", "Find by element position only", "Find by a random internal state variable"], 0)
   ],
   backend: [
