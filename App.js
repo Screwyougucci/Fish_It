@@ -645,11 +645,11 @@ export default function App() {
           <Text style={styles.pageTitle}>Help center</Text>
           <Text style={styles.body}>Quick answers to help you keep learning.</Text>
           {[
-            ["How do I save my progress?", "Guest progress is saved on this phone. Create an account and configure cloud sync to carry progress between devices."],
+            ["How do I save my progress and projects?", "Guest progress and projects stay on this phone. Sign in with an account and configure Supabase to sync them across devices."],
             ["Why doesn't Run execute my code yet?", "The secure code runner is not connected yet. Fish_It will never execute untrusted code directly on your phone or an unrestricted server."],
             ["How do streaks work?", "Complete a lesson challenge on a local calendar day. Practice again the next day to keep your streak going."],
             ["How do I change my username or password?", "Account settings will be expanded with profile management and password recovery when the authentication backend is configured."],
-            ["How do I report something in the forum?", "Use the report action on a post. Reports should be reviewed by moderators before action is taken."]
+            ["How do I report something in the forum?", "Open a post and choose REPORT POST. Pick the reason. Reports go to the moderator review area."]
           ].map(([q,a]) => <View key={q} style={styles.panel}><Text style={styles.question}>{q}</Text><Text style={styles.body}>{a}</Text></View>)}
           <View style={styles.panel}><Text style={styles.sectionTitle}>NEED MORE HELP?</Text><Text style={styles.body}>A direct support contact will be published before launch. Please do not share passwords or private information in support requests.</Text></View>
         </ScrollView>
