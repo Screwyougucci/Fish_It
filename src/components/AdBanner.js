@@ -33,7 +33,6 @@ export default function AdBanner() {
         await mobileAds().setRequestConfiguration({
           maxAdContentRating: MaxAdContentRating.G,
           tagForChildDirectedTreatment: true,
-          tagForUnderAgeOfConsent: true,
           testDeviceIdentifiers: ["EMULATOR"]
         });
         await mobileAds().initialize();
