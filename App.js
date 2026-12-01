@@ -292,6 +292,19 @@ export default function App() {
     setScreen("projectEditor");
   };
 
+  const startProjectFromLesson = () => {
+    if (!lesson?.project) return;
+    setEditingProjectId(null);
+    setProjectTitle(lesson.title.replace(/^Capstone:\\s*/, ""));
+    setProjectDescription(lesson.project);
+    setProjectCategory(selectedTrack?.id === "frontend" ? "Website" : selectedTrack?.id === "backend" ? "API / Backend" : selectedTrack?.id === "mobile-apps" ? "Mobile app" : selectedTrack?.id === "full-stack" ? "Full-stack app" : "Personal");
+    setProjectTech(selectedTrack?.id === "frontend" ? "HTML, CSS, JavaScript, React" : selectedTrack?.id === "backend" ? "Node.js, API, SQL" : selectedTrack?.id === "mobile-apps" ? "React Native, Expo" : "JavaScript, React, SQL");
+    setProjectStatus("in_progress");
+    setProjectContent("PROJECT BRIEF\\n" + lesson.project + "\\n\\nPLAN\\n1. Break the work into small milestones.\\n2. Build the smallest working version.\\n3. Test it and fix issues.\\n4. Write a README and save your work in Git.\\n\\nYOUR NOTES / CODE\\n");
+    setNotice("");
+    setScreen("projectEditor");
+  };
+
   const editProject = (project) => {
     setEditingProjectId(project.id);
     setProjectTitle(project.title || "");
@@ -503,6 +516,81 @@ export default function App() {
             <Text style={styles.adCopy}>Test ads only. Production ads stay disabled until AdMob account IDs, consent, and age-appropriate settings are configured.</Text>
           </View>
           <Text style={styles.footerNote}>FISH_IT • BUILT FOR CURIOUS MINDS</Text>
+        </ScrollView>
+      )}
+
+      {screen === "projects" && (
+        <ScrollView contentContainerStyle={styles.pageContent}>
+          <Text style={styles.eyebrow}>YOUR PERSONAL WORKSPACE</Text>
+          <Text style={styles.pageTitle}>My Projects</Text>
+          <Text style={styles.body}>Your own websites, mobile apps, APIs, games, and experiments. Start small, keep improving, and build a portfolio.</Text>
+          <View style={styles.panel}>
+            <View style={styles.pathTitleRow}>
+              <View><Text style={styles.statValue}>{(state.projects || []).length}</Text><Text style={styles.statLabel}>SAVED PROJECTS</Text></View>
+              <View><Text style={styles.statValue}>{(state.projects || []).filter((item) => item.status === "completed").length}</Text><Text style={styles.statLabel}>COMPLETED</Text></View>
+              <View><Text style={styles.statValue}>{(state.projects || []).filter((item) => item.status === "in_progress").length}</Text><Text style={styles.statLabel}>IN PROGRESS</Text></View>
+            </View>
+            <Button title="＋  NEW PROJECT" onPress={startNewProject} />
+          </View>
+          {(state.projects || []).length === 0 ? (
+            <View style={styles.panel}>
+              <Text style={styles.question}>Your workspace is ready.</Text>
+              <Text style={styles.body}>Create your first project, or finish a career-path capstone and turn its brief into a project automatically.</Text>
+              <Button title="CREATE MY FIRST PROJECT" onPress={startNewProject} />
+            </View>
+          ) : (state.projects || []).map((project) => (
+            <View key={project.id} style={styles.panel}>
+              <View style={styles.pathTitleRow}>
+                <Text style={styles.question}>{project.title}</Text>
+                <Text style={styles.pathProgress}>{project.status.replace("_", " ").toUpperCase()}</Text>
+              </View>
+              <Text style={styles.muted}>{project.category} • Updated {project.updatedAt ? new Date(project.updatedAt).toLocaleDateString() : "just now"}</Text>
+              <Text style={styles.body}>{project.description || "No description yet."}</Text>
+              {(project.techStack || []).length > 0 && (
+                <View style={styles.chipWrap}>
+                  {project.techStack.map((tech) => <View key={tech} style={styles.chip}><Text style={styles.chipText}>{tech}</Text></View>)}
+                </View>
+              )}
+              <View style={styles.chipWrap}>
+                <Button title="OPEN / EDIT" onPress={() => editProject(project)} />
+                <Button title="DELETE" onPress={() => removeProject(project)} secondary />
+              </View>
+            </View>
+          ))}
+          <Text style={styles.muted}>{isSignedIn ? "Signed-in projects sync to your account." : "Guest projects are saved on this device. Create an account to sync projects across devices."}</Text>
+          {showNotice}
+        </ScrollView>
+      )}
+
+      {screen === "projectEditor" && (
+        <ScrollView contentContainerStyle={styles.pageContent}>
+          <TouchableOpacity onPress={() => setScreen("projects")}><Text style={styles.backText}>‹  MY PROJECTS</Text></TouchableOpacity>
+          <Text style={styles.eyebrow}>YOUR WORK • YOUR RULES</Text>
+          <Text style={styles.pageTitle}>{editingProjectId ? "Edit project" : "Create a project"}</Text>
+          <View style={styles.panel}>
+            <Field label="PROJECT NAME" value={projectTitle} onChangeText={setProjectTitle} placeholder="My awesome app" autoCapitalize="sentences" />
+            <Text style={styles.fieldLabel}>DESCRIPTION / GOAL</Text>
+            <TextInput value={projectDescription} onChangeText={setProjectDescription} multiline maxLength={500} placeholder="What are you building, and who is it for?" placeholderTextColor="#64715F" style={[styles.field, styles.messageField]} />
+            <Text style={styles.fieldLabel}>PROJECT TYPE</Text>
+            <View style={styles.chipWrap}>
+              {["Website", "Mobile app", "API / Backend", "Full-stack", "Game", "Tool", "Personal"].map((category) => (
+                <TouchableOpacity key={category} onPress={() => setProjectCategory(category)} style={[styles.chip, projectCategory === category && styles.chipActive]}><Text style={styles.chipText}>{category}</Text></TouchableOpacity>
+              ))}
+            </View>
+            <Field label="TECH STACK (COMMA SEPARATED)" value={projectTech} onChangeText={setProjectTech} placeholder="React, TypeScript, Node.js, SQL" autoCapitalize="words" />
+            <Text style={styles.fieldLabel}>STATUS</Text>
+            <View style={styles.chipWrap}>
+              {[["idea", "IDEA"], ["in_progress", "IN PROGRESS"], ["completed", "COMPLETED"]].map(([value, label]) => (
+                <TouchableOpacity key={value} onPress={() => setProjectStatus(value)} style={[styles.chip, projectStatus === value && styles.chipActive]}><Text style={styles.chipText}>{label}</Text></TouchableOpacity>
+              ))}
+            </View>
+            <Text style={styles.fieldLabel}>NOTES, PLAN, OR CODE</Text>
+            <TextInput value={projectContent} onChangeText={setProjectContent} multiline maxLength={20000} autoCapitalize="none" autoCorrect={false} spellCheck={false} textAlignVertical="top" placeholder="Write your plan, milestones, snippets, and progress here..." placeholderTextColor="#64715F" style={[styles.field, styles.projectEditor]} />
+            <Text style={styles.muted}>{projectContent.length}/20,000 characters • Fish_It stores your work; it does not execute code yet.</Text>
+            <Button title={busy ? "SAVING…" : "SAVE PROJECT"} onPress={saveProject} disabled={busy} />
+            <Button title="CANCEL" onPress={() => setScreen("projects")} secondary disabled={busy} />
+            {showNotice}
+          </View>
         </ScrollView>
       )}
 
