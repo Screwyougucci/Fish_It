@@ -33,7 +33,7 @@ This project includes native AdMob code, so **Expo Go is not supported**. Build 
 
 1. Create a Supabase project.
 2. Run the SQL in `supabase/schema.sql` using the Supabase SQL Editor.
-3. Copy `.env.example` to `.env` and fill in the project URL and anon/public key.
+3. Copy `.env.example` to `.env` and fill in the project URL and anon/public key. Before testing AdMob, explicitly set `EXPO_PUBLIC_ADS_AUDIENCE=children` or `EXPO_PUBLIC_ADS_AUDIENCE=general` only after deciding the app's intended audience; ads remain disabled while this is unset.
 4. Enable Email authentication in Supabase.
 5. Enable Google as an OAuth provider and configure the Google client credentials in Supabase.
 6. Add `fishit://auth/callback` to the allowed redirect URLs in Supabase.
@@ -55,7 +55,7 @@ The forum uses Supabase tables with Row Level Security. Signed-in learners can s
 
 ## Ads and subscriptions
 
-Google AdMob is integrated through `react-native-google-mobile-ads` and the app currently uses Google's official sample app IDs and banner test unit IDs only. The native SDK requires an Expo development build; Expo Go is not supported. Before release, create Fish_It's AdMob app IDs and banner ad units, replace the sample IDs in `app.json` and the test unit selection in `src/components/AdBanner.js`, configure and test Google's UMP privacy messages in AdMob, confirm the app's intended audience and child-directed treatment with the correct Google Play declarations, and verify current privacy and Families policies. The app currently fails closed when UMP cannot confirm that ad requests are allowed, and its development requests are restricted to G-rated, child-directed, non-personalized test ads. The child-directed flag is enabled without simultaneously setting the separate under-age-of-consent flag. Never click production ads during testing or ship Google's sample IDs.
+Google AdMob is integrated through `react-native-google-mobile-ads` and the app currently uses Google's official sample app IDs and banner test unit IDs only. The native SDK requires an Expo development build; Expo Go is not supported. Before release, create Fish_It's AdMob app IDs and banner ad units, replace the sample IDs in `app.json` and the test unit selection in `src/components/AdBanner.js`, configure and test Google's UMP privacy messages in AdMob, confirm the app's intended audience and child-directed treatment with the correct Google Play declarations, and verify current privacy and Families policies. The app currently fails closed unless `EXPO_PUBLIC_ADS_AUDIENCE` is explicitly set to `children` or `general` and UMP confirms that ad requests are allowed. Requests use G-rated, non-personalized test ads; the child-directed flag is sent only when the publisher explicitly selects `children`. The app does not set the separate under-age-of-consent flag. Never click production ads during testing or ship Google's sample IDs.
 
 The planned Pro subscription and daily free limits are not implemented yet.
 
