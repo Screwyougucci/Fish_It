@@ -16,7 +16,7 @@ import { registerWithEmail, signInWithEmail, signInWithGoogle, signOut } from ".
 import { createForumPost, loadForumPosts, reportForumPost, loadModerationQueue, loadForumReports, reviewForumPost } from "./src/services/community";
 import { loadCloudProgress, saveCloudProgress } from "./src/services/progressSync";
 import AdBanner from "./src/components/AdBanner";
-import { createProjectId, normalizeTechStack, validateProject } from "./src/engine/projects";
+import { createProjectId, normalizeTechStack, validateProject, visibleProjectsForUser } from "./src/engine/projects";
 import { loadUserProjects, saveUserProjects, deleteUserProject } from "./src/services/projects";
 
 const GREEN = "#A7FF35";
@@ -174,7 +174,7 @@ export default function App() {
   const progress = Math.round((completedCount / Math.max(totalLessons, 1)) * 100);
   const isSignedIn = Boolean(authSession?.user);
   const isModerator = canModerate(authSession?.user);
-  const visibleProjects = (state.projects || []).filter((project) => !project.ownerId ? !isSignedIn : project.ownerId === authSession?.user?.id);
+  const visibleProjects = visibleProjectsForUser(state.projects || [], authSession?.user?.id || null);
 
   const openTrack = (track) => {
     setSelectedTrack(track);
