@@ -25,7 +25,10 @@ export function initializeAdsAfterConsent(ageGroup) {
     adsInitialization = (async () => {
       await AdsConsent.gatherConsent();
       const consent = await AdsConsent.getConsentInfo();
-      if (!consent.canRequestAds) return false;
+      if (!consent.canRequestAds) {
+        adsInitialization = null;
+        return false;
+      }
 
       // Fish_It intentionally serves no ads to child, teen, or unknown-age users.
       // Adult ad requests are still limited to G-rated, non-personalized inventory.
