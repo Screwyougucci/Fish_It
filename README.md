@@ -10,10 +10,10 @@ Fish_It is a beginner-friendly coding education app built with React Native and 
 - Guided course paths with sequential lesson unlocking, staged skill progression, advanced milestones, and capstone projects
 - Career programs that progress from beginner concepts to portfolio-ready builds
 - Personal project workspace: create, edit, delete, track status, list technologies, and save project notes or code
-- Quiz-first lesson screens with multi-question challenges on introductory tracks, question progress, hints, retry feedback, explanations, and expandable coding practice
+- Eight-question mastery checks for every lesson, with a visible key idea, question progress, helpful hints, retry feedback, explanations, applied scenarios, expected-result checks, and expandable coding practice
 - Editable starter-code area and clear feedback when the secure code runner is not connected
 - XP rewards and daily streak tracking; XP is a learning score, not a currency or a way to purchase access
-- All core lessons remain free; course progression is based on completing prerequisite lessons, not watching ads or spending XP
+- Free plan: five new lesson completions per day across all courses. Replaying completed lessons does not use a daily slot. The allowance refreshes daily.
 - First-launch age-group screen with choices for under 13, 13–17, 18+, and prefer not to say
 - Guest mode with progress and personal projects saved locally on the device
 - Signed-in project cloud sync with per-user row-level security
@@ -21,7 +21,7 @@ Fish_It is a beginner-friendly coding education app built with React Native and 
 - Cloud progress synchronization for signed-in learners
 - Help center and community forum UI
 - Forum topic filtering, safety filters that hold suspicious posts for moderator review, and user-submitted reports
-- Optional adult-only, non-personalized AdMob home banner; ads are disabled by default
+- Adult-only, non-personalized AdMob banner placements on the home and course-path screens; no ads during lessons, no rewarded ads, and no full-screen interstitials. Ads are disabled by default
 - Dark black and toxic-green visual theme
 
 ## Run locally
@@ -39,12 +39,13 @@ This project includes native AdMob code, so **Expo Go is not supported**. Build 
 ## Backend setup (Supabase)
 
 1. Create a Supabase project.
-2. Run the complete, rerunnable SQL in `supabase/schema.sql` using the Supabase SQL Editor. This creates the private `user_projects` table and updates forum publishing/filter policies.
-3. Copy `.env.example` to `.env` and fill in the project URL and anon/public key. Advertising is disabled by default. Keep `EXPO_PUBLIC_ADULT_ADS_ENABLED=false` and `EXPO_PUBLIC_ADS_USE_TEST_IDS=true` during development.
-4. Enable Email authentication in Supabase.
-5. Enable Google as an OAuth provider and configure the Google client credentials in Supabase.
-6. Add `fishit://auth/callback` to the allowed redirect URLs in Supabase.
-7. Restart Expo after changing environment variables.
+2. Run the complete, rerunnable SQL in `supabase/schema.sql` using the Supabase SQL Editor. This creates the `user_projects` table and updates forum publishing/filter policies.
+3. Run `supabase/daily_lesson_cap.sql` after the main schema. It creates the private daily usage table and server-side RPCs used to enforce the five-lesson allowance across a signed-in learner's devices.
+4. Copy `.env.example` to `.env` and fill in the project URL and anon/public key. Advertising is disabled by default. Keep `EXPO_PUBLIC_ADULT_ADS_ENABLED=false` and `EXPO_PUBLIC_ADS_USE_TEST_IDS=true` during development.
+5. Enable Email authentication in Supabase.
+6. Enable Google as an OAuth provider and configure the Google client credentials in Supabase.
+7. Add `fishit://auth/callback` to the allowed redirect URLs in Supabase.
+8. Restart Expo after changing environment variables.
 
 Only the Supabase anon/public key belongs in the mobile app. Never put a service-role key, database password, OAuth client secret, or other server secret in the app or Git repository.
 
@@ -56,9 +57,9 @@ Fish_It is designed for learners of all ages. On first launch, a neutral age-gro
 
 The current implementation deliberately uses a conservative ad policy:
 - Under-13, teen, and undisclosed-age learners receive **no ads**.
-- Only learners who select 18 or older are eligible for a single non-personalized, G-rated banner on the home screen.
+- Only learners who select 18 or older are eligible for one non-personalized, G-rated banner placement on the home screen and one on a course-path screen. The active lesson and lesson-completion screens contain no ads.
 - Interstitials after lessons and rewarded ads for XP have been removed. Ads do not unlock content, and users are never asked to click an ad.
-- Adult banner ads are disabled unless `EXPO_PUBLIC_ADULT_ADS_ENABLED=true`. Keep this false until the app's Play Console target-audience declaration, privacy disclosures, UMP consent, account, and production ad units have been reviewed.
+- Adult banner ads are disabled unless `EXPO_PUBLIC_ADULT_ADS_ENABLED=true`. Keep this false until the Play Console target-audience declaration, privacy disclosures, UMP consent, publisher account, and production ad units have been reviewed.
 - Development uses Google's official test banner unit when `EXPO_PUBLIC_ADS_USE_TEST_IDS=true`. Set it to false only after configuring a real `EXPO_PUBLIC_ADMOB_BANNER_ID`. The sample Android/iOS app IDs in `app.json` must also be replaced before release.
 - A self-selected age group is not verified age assurance. It is a conservative product control, not a substitute for applicable legal review or platform compliance.
 
@@ -66,11 +67,11 @@ Google Play's Families policy requires a neutral age screen for mixed child-and-
 
 ## How Fish_It can make money
 
-Fish_It does **not** have a live payment system or production advertising revenue configured yet. Test ads do not pay the developer. A realistic future model is:
+Fish_It has a daily free-lesson cap and adult-only banner placements, but it does **not** have production advertising revenue or live subscription checkout configured yet. Google test ads do not pay the developer. The planned model is:
 
-1. **Free core learning:** keep the main courses, prerequisite lessons, and basic projects available to everyone. XP remains a progress score and never becomes a paywall currency.
-2. **Adult-only advertising:** a restrained home banner can help support free access for adult learners after the required setup and review. Ad revenue depends on real users and valid impressions; it is not guaranteed.
-3. **Optional Fish_It Plus:** a future monthly or yearly subscription could offer extra advanced practice packs, bonus project templates, expanded portfolio storage, offline course downloads, and additional capstone challenges. It should add convenience and depth—not take away core lessons. This is not implemented yet.
+1. **Free plan:** five new lesson completions per day. Each lesson now takes about 10–15 minutes and includes eight questions plus a practice mission. Previously completed lessons can be replayed without using another daily slot. XP remains a progress score, never a currency.
+2. **Adult-only advertising:** one standard banner is eligible on the home screen and one on each course-path screen for learners who select 18+. No ads interrupt active quizzes. Banners pay for valid impressions, but revenue depends on real traffic, ad fill, geography, and advertiser demand. A small audience may earn very little, so ads alone cannot be assumed to cover hosting costs.
+3. **Fish_It Plus:** the planned paid tier can remove the daily lesson cap and add advanced practice packs, extra project templates, offline course downloads, expanded portfolio storage, and deeper capstone challenges. This should add real value rather than sell XP. Store checkout, entitlement verification, and subscription management are not implemented yet.
 4. **School or club plans:** a later educator version could offer class progress views and group management to schools, libraries, and coding clubs.
 
 Subscriptions and purchases must use the appropriate Apple/Google billing systems, have clear renewal/cancellation terms, and be age-appropriate. Do not build a fake purchase button or promise that payments work until purchase validation and backend entitlements are implemented and tested.
@@ -89,10 +90,10 @@ The forum uses Supabase tables with Row Level Security. Signed-in learners can s
 
 ## Current limitations
 
-- Only the introductory lessons listed in `src/lessons/quizBanks.js` currently have three-question banks; the other lessons still use their original single knowledge check and should be expanded.
+- All current lessons are presented as eight-question mastery checks. Introductory tracks use authored question banks; other lessons combine their existing knowledge question with lesson-specific mission, concept, expected-result, debugging, verification, and learning-strategy questions. These generated application prompts should continue to receive editorial review as the curriculum grows.
 - The age-group choice is self-selected and stored locally; it is not verified age assurance.
 - Advertising defaults to off. Production AdMob app IDs, banner unit, account, consent messages, and policy review are not configured.
-- Paid subscriptions, purchase validation, and school plans are not implemented.
+- Paid subscriptions, purchase validation, school plans, and a live Plus upgrade are not implemented. The daily cap currently limits use; it does not itself collect payment.
 - The lesson editor is a basic multiline input, not yet a syntax-highlighting editor.
 - The secure code runner is not connected, so code snippets can be saved in projects but cannot be executed inside Fish_It yet.
 - The in-app moderator queue is available only to trusted accounts with `app_metadata.role = moderator`; role assignment is a manual Supabase admin task.
@@ -112,12 +113,15 @@ GitHub Actions runs unit tests, exports the Android JavaScript bundle, and valid
 
 - `App.js` — app navigation, age-group screen, accounts, learning screens, help, and forum UI
 - `src/components/AudienceGate.js` — neutral all-ages setting
-- `src/components/LearningPath.js` — guided lesson path component
-- `src/components/QuizLesson.js` — question-by-question lesson experience
+- `src/components/LearningPath.js` — guided lesson path, daily allowance, and adult banner placement
+- `src/components/QuizLesson.js` — eight-question mastery lesson experience
+- `src/components/DailyLimitScreen.js` — daily free-lesson limit screen
 - `src/components/LessonComplete.js` — lesson completion screen
 - `src/components/AdBanner.js` — optional adult-only banner
 - `src/services/ads.js` — consent and adult-only AdMob banner configuration
-- `src/engine/lessonQuiz.js` — quiz question normalization and answer checking
+- `src/engine/lessonQuiz.js` — eight-question generation, quiz normalization, and answer checking
+- `src/engine/dailyLessonCap.js` — guest daily lesson allowance
+- `supabase/daily_lesson_cap.sql` — server-side daily allowance for signed-in learners
 - `src/lessons/quizBanks.js` — expanded introductory question banks
 - `src/components/SkillTree.js` — visual career skill tree screen
 - `src/lessons/advancedCareerLessons.js` — intermediate and advanced career curriculum

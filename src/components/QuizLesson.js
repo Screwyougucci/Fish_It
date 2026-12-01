@@ -25,7 +25,7 @@ export default function QuizLesson({
   track, lesson, lessonIndex, totalLessons, xp, onComplete,
   code, onChangeCode, codeResult, onRunCode, onCreateProject, alreadyCompleted
 }) {
-  const questions = useMemo(() => getLessonQuizQuestions(lesson?.quiz), [lesson?.id]);
+  const questions = useMemo(() => getLessonQuizQuestions(lesson?.quiz, lesson), [lesson?.id]);
   const [questionIndex, setQuestionIndex] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState(null);
   const [result, setResult] = useState(null);
@@ -77,14 +77,20 @@ export default function QuizLesson({
         </View>
         <Text style={styles.step}>{lesson.stage || lesson.level || "GUIDED PRACTICE"}</Text>
         <Text style={styles.heading}>{lesson.title}</Text>
-        <Text style={styles.subheading}>Learn the idea, answer the challenge, then apply it in a tiny project.</Text>
+        <Text style={styles.subheading}>Take your time. Each lesson has eight questions, useful feedback, and a hands-on mission.</Text>
+
+        <View style={styles.keyIdeaCard}>
+          <Text style={styles.cardLabel}>KEY IDEA — READ BEFORE THE QUIZ</Text>
+          <Text style={styles.infoText}>{lesson.explanation}</Text>
+          <Text style={styles.timeEstimate}>8 QUESTIONS  •  ABOUT 10–15 MINUTES</Text>
+        </View>
 
         <View style={styles.quizCard}>
           <View style={styles.questionHeader}>
             <Text style={styles.questionNumber}>{String(questionIndex + 1).padStart(2, "0")}</Text>
             <View style={styles.questionMeta}>
-              <Text style={styles.questionType}>KNOWLEDGE CHECK</Text>
-              <Text style={styles.questionCount}>QUESTION {questionIndex + 1} OF {questions.length}</Text>
+              <Text style={styles.questionType}>MASTERY CHECK</Text>
+              <Text style={styles.questionCount}>QUESTION {questionIndex + 1} OF {questions.length}  •  8 TOTAL</Text>
             </View>
           </View>
           <View style={styles.questionProgressTrack}>
@@ -237,6 +243,8 @@ const styles = StyleSheet.create({
   revealRow: { minHeight: 54, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderBottomWidth: 1, borderBottomColor: "#263321", marginTop: 7 },
   revealTitle: { color: "#EAF1E4", fontSize: 12, fontWeight: "800" },
   revealAction: { color: GREEN, fontSize: 9, fontWeight: "900" },
+  keyIdeaCard: { backgroundColor: "#0B1209", borderRadius: 12, borderWidth: 1, borderColor: "#263820", padding: 14, marginTop: 18 },
+  timeEstimate: { color: GREEN, fontSize: 8, fontWeight: "900", letterSpacing: 1, marginTop: 12 },
   infoCard: { backgroundColor: "#0B1209", borderRadius: 12, borderWidth: 1, borderColor: "#263820", padding: 14, marginTop: 9 },
   infoText: { color: "#B9C5B3", fontSize: 12, lineHeight: 19 },
   practiceCard: { backgroundColor: "#0B1209", borderRadius: 12, borderWidth: 1, borderColor: "#263820", padding: 14, marginTop: 9 },
