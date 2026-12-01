@@ -65,11 +65,12 @@ export async function reviewForumPost(postId, status, note = "") {
   }
   const { data: authData } = await supabase.auth.getUser();
   if (!authData?.user) throw new Error("Sign in with a moderator account.");
-  const { error } = await supabase.from("forum_posts").update({
+  const { data, error } = await supabase.from("forum_posts").update({
     status,
     moderation_note: note.trim() || null,
     reviewed_by: authData.user.id,
     reviewed_at: new Date().toISOString()
-  }).eq("id", postId);
+  }).eq("id", postId).select("id").maybeSingle();
   if (error) throw error;
+  if (!data) throw new Error("Moderator permission is required to review this post.");
 }
