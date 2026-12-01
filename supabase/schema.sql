@@ -54,6 +54,9 @@ alter table public.user_progress enable row level security;
 alter table public.forum_posts enable row level security;
 alter table public.forum_reports enable row level security;
 
+drop policy if exists "Profiles are readable by signed-in users" on public.profiles;
+drop policy if exists "Users can insert their own profile" on public.profiles;
+drop policy if exists "Users can update their own profile" on public.profiles;
 create policy "Profiles are readable by signed-in users"
 on public.profiles for select to authenticated using (true);
 create policy "Users can insert their own profile"
@@ -61,6 +64,9 @@ on public.profiles for insert to authenticated with check (auth.uid() = id);
 create policy "Users can update their own profile"
 on public.profiles for update to authenticated using (auth.uid() = id) with check (auth.uid() = id);
 
+drop policy if exists "Users can read their own progress" on public.user_progress;
+drop policy if exists "Users can create their own progress" on public.user_progress;
+drop policy if exists "Users can update their own progress" on public.user_progress;
 create policy "Users can read their own progress"
 on public.user_progress for select to authenticated using (auth.uid() = user_id);
 create policy "Users can create their own progress"
