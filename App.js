@@ -450,7 +450,7 @@ export default function App() {
             <View style={styles.progressTrack}><View style={[styles.progressFill, { width: progress + "%" }]} /></View>
           </View>
 
-          <View style={styles.sectionHeader}><Text style={styles.sectionHeading}>YOUR COURSES</Text><Text style={styles.trackCount}>08 PATHS</Text></View>
+          <View style={styles.sectionHeader}><Text style={styles.sectionHeading}>YOUR COURSES</Text><Text style={styles.trackCount}>8 LANGUAGES</Text></View>
           {TRACKS.map((track, index) => {
             const trackLessons = LESSONS[track.id] || [];
             const done = trackLessons.filter((item) => state.completed?.[item.id]).length;
@@ -467,6 +467,35 @@ export default function App() {
               </TouchableOpacity>
             );
           })}
+
+          
+          <View style={styles.sectionHeader}><Text style={styles.sectionHeading}>BECOME A DEVELOPER</Text><Text style={styles.trackCount}>5 CAREER PATHS</Text></View>
+          <Text style={styles.body}>Choose a destination. Each path starts from zero and builds toward real portfolio projects.</Text>
+          {CAREER_TRACKS.map((track) => {
+            const trackLessons = CAREER_LESSONS[track.id] || [];
+            const done = trackLessons.filter((item) => state.completed?.[item.id]).length;
+            return (
+              <TouchableOpacity key={track.id} style={styles.pathCard} onPress={() => openTrack(track)}>
+                <View style={[styles.pathIcon, { borderColor: track.color + "88" }]}><Text style={[styles.pathIconText, { color: track.color }]}>{track.symbol}</Text></View>
+                <View style={styles.pathInfo}>
+                  <View style={styles.pathTitleRow}><Text style={styles.pathTitle}>{track.name}</Text><Text style={styles.pathProgress}>{done}/{trackLessons.length}</Text></View>
+                  <Text style={styles.pathDescription}>{track.description}</Text>
+                  <View style={styles.pathBar}><View style={[styles.pathBarFill, { width: (trackLessons.length ? done / trackLessons.length * 100 : 0) + "%", backgroundColor: track.color }]} /></View>
+                  <Text style={styles.pathSub}>{done === trackLessons.length ? "PATH COMPLETED" : done ? "KEEP BUILDING" : "START FROM ZERO"}</Text>
+                </View>
+                <Text style={styles.pathArrow}>›</Text>
+              </TouchableOpacity>
+            );
+          })}
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionHeading}>YOUR PROJECTS</Text>
+            <TouchableOpacity onPress={() => setScreen("projects")}><Text style={styles.linkText}>OPEN MY PROJECTS</Text></TouchableOpacity>
+          </View>
+          <View style={styles.panel}>
+            <Text style={styles.question}>{(state.projects || []).length} personal projects saved</Text>
+            <Text style={styles.body}>Build websites, apps, APIs, games, and full-stack products as you learn.</Text>
+            <Button title="＋  CREATE A PROJECT" onPress={startNewProject} />
+          </View>
 
           <View style={styles.adSlot}>
             <Text style={styles.adLabel}>ADVERTISEMENT • GOOGLE ADMOB TEST</Text>
@@ -540,7 +569,7 @@ export default function App() {
           {isModerator && (
             <View style={styles.panel}>
               <Text style={styles.sectionTitle}>MODERATOR CONTROL ROOM</Text>
-              <Text style={styles.body}>New posts stay hidden until approved. Review reports and remove harmful content.</Text>
+              <Text style={styles.body}>Safe posts publish immediately. Items caught by filters appear here for review; use reports to find content that needs attention.</Text>
               <Button title={busy ? "LOADING…" : "REFRESH MODERATION QUEUE"} onPress={refreshModeration} secondary disabled={busy} />
               <Text style={styles.fieldLabel}>PENDING POSTS ({moderationPosts.length})</Text>
               {moderationPosts.length === 0 ? <Text style={styles.muted}>No posts are waiting for review.</Text> : moderationPosts.map((item) => (
@@ -549,7 +578,7 @@ export default function App() {
                   <Text style={styles.question}>{item.title}</Text>
                   <Text style={styles.body}>{item.body}</Text>
                   <View style={styles.chipWrap}>
-                    <TouchableOpacity onPress={() => reviewPost(item, "approved")}><Text style={styles.linkText}>APPROVE</Text></TouchableOpacity>
+                    <TouchableOpacity onPress={() => reviewPost(item, "published")}><Text style={styles.linkText}>APPROVE</Text></TouchableOpacity>
                     <TouchableOpacity onPress={() => reviewPost(item, "rejected")}><Text style={styles.linkText}>REJECT</Text></TouchableOpacity>
                     <TouchableOpacity onPress={() => reviewPost(item, "removed")}><Text style={styles.linkText}>REMOVE</Text></TouchableOpacity>
                   </View>
@@ -561,7 +590,7 @@ export default function App() {
                   <Text style={styles.question}>{report.forum_posts?.title || "Post unavailable"}</Text>
                   <Text style={styles.body}>Reason: {report.reason}</Text>
                   <Text style={styles.muted}>Post status: {report.forum_posts?.status || "unknown"}</Text>
-                  {report.forum_posts?.status === "approved" && (
+                  {report.forum_posts?.status === "published" && (
                     <TouchableOpacity onPress={() => reviewPost(report.forum_posts, "removed")}><Text style={styles.linkText}>REMOVE REPORTED POST</Text></TouchableOpacity>
                   )}
                 </View>
@@ -573,7 +602,7 @@ export default function App() {
             <Field label="POST TITLE" value={postTitle} onChangeText={setPostTitle} placeholder="What are you working on?" autoCapitalize="sentences" />
             <Text style={styles.fieldLabel}>TRACK</Text>
             <View style={styles.chipWrap}>
-              {["general", ...TRACKS.map((t) => t.id)].map((track) => <TouchableOpacity key={track} onPress={() => setPostCategory(track)} style={[styles.chip, postCategory === track && styles.chipActive]}><Text style={styles.chipText}>{track}</Text></TouchableOpacity>)}
+              {["general", ...TRACKS.map((t) => t.id), ...CAREER_TRACKS.map((t) => t.id)].map((track) => <TouchableOpacity key={track} onPress={() => setPostCategory(track)} style={[styles.chip, postCategory === track && styles.chipActive]}><Text style={styles.chipText}>{track}</Text></TouchableOpacity>)}
             </View>
             <Text style={styles.fieldLabel}>MESSAGE</Text>
             <TextInput value={postBody} onChangeText={setPostBody} multiline placeholder="Share details. Don't include personal information." placeholderTextColor="#64715F" style={[styles.field, styles.messageField]} />
@@ -583,13 +612,13 @@ export default function App() {
           </View>
           <View style={styles.sectionHeader}><Text style={styles.sectionHeading}>RECENT DISCUSSIONS</Text><TouchableOpacity onPress={() => { setNotice(""); refreshForum(); }}><Text style={styles.linkText}>REFRESH</Text></TouchableOpacity></View>
           <View style={styles.chipWrap}>
-            {["all", "general", ...TRACKS.map((track) => track.id)].map((filter) => (
+            {["all", "general", ...TRACKS.map((track) => track.id), ...CAREER_TRACKS.map((track) => track.id)].map((filter) => (
               <TouchableOpacity key={filter} onPress={() => { setForumTrack(filter); setTimeout(() => loadForumPosts(filter).then(setPosts).catch((error) => setNotice(error.message)), 0); }} style={[styles.chip, forumTrack === filter && styles.chipActive]}><Text style={styles.chipText}>{filter}</Text></TouchableOpacity>
             ))}
           </View>
           {posts.length === 0 ? <View style={styles.panel}><Text style={styles.body}>No posts loaded yet. Connect the community backend and refresh to see discussions.</Text></View> : posts.map((post) => (
             <View key={post.id} style={styles.panel}>
-              <Text style={styles.eyebrow}>{post.track?.toUpperCase()} • {post.profiles?.username || "Learner"} • {(post.status || "approved").toUpperCase()}</Text>
+              <Text style={styles.eyebrow}>{post.track?.toUpperCase()} • {post.profiles?.username || "Learner"} • {(post.status || "published").toUpperCase()}</Text>
               <Text style={styles.question}>{post.title}</Text>
               <Text style={styles.body}>{post.body}</Text>
               {isSignedIn && <TouchableOpacity onPress={() => askReport(post)}><Text style={styles.linkText}>REPORT POST</Text></TouchableOpacity>}
@@ -609,7 +638,7 @@ function Stat({ value, label }) {
 }
 
 function BottomNav({ screen, setScreen }) {
-  const tabs = [{ id: "home", label: "LEARN", icon: "⌂" }, { id: "forum", label: "COMMUNITY", icon: "◎" }, { id: "help", label: "HELP", icon: "?" }, { id: "account", label: "PROFILE", icon: "◉" }];
+  const tabs = [{ id: "home", label: "LEARN", icon: "⌂" }, { id: "projects", label: "PROJECTS", icon: "▣" }, { id: "forum", label: "COMMUNITY", icon: "◎" }, { id: "help", label: "HELP", icon: "?" }, { id: "account", label: "PROFILE", icon: "◉" }];
   return <View style={styles.bottomNav}>{tabs.map((tab) => <TouchableOpacity key={tab.id} onPress={() => setScreen(tab.id)} style={styles.navItem}><Text style={[styles.navIcon, screen === tab.id && styles.green]}>{tab.icon}</Text><Text style={[styles.navLabel, screen === tab.id && styles.navLabelActive]}>{tab.label}</Text></TouchableOpacity>)}</View>;
 }
 
