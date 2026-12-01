@@ -35,7 +35,8 @@ export async function loadDailyLessonUsage(userId) {
   return {
     date: row.daily_date,
     completedCount: Number(row.completed_count || 0),
-    limit: Number(row.lesson_limit || 5)
+    limit: Number(row.lesson_limit || 5),
+    completedLessonIds: Array.isArray(row.completed_lesson_ids) ? row.completed_lesson_ids : []
   };
 }
 
@@ -54,7 +55,8 @@ export async function recordDailyLessonCompletion(userId, lessonId) {
     completedCount: Number(row.completed_count || 0),
     limit: Number(row.lesson_limit || 5),
     alreadyCounted: Boolean(row.already_counted),
-    date: new Date().toISOString().slice(0, 10)
+    date: row.daily_date,
+    completedLessonIds: Array.isArray(row.completed_lesson_ids) ? row.completed_lesson_ids : []
   };
 }
 
