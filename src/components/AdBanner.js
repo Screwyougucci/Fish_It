@@ -8,23 +8,32 @@ import mobileAds, {
   TestIds
 } from "react-native-google-mobile-ads";
 
-// Keep Google's public demo ID in all builds until Fish_It has reviewed IDs.
 const TEST_BANNER_ID = TestIds.ADAPTIVE_BANNER;
+const ADS_AUDIENCE = process.env.EXPO_PUBLIC_ADS_AUDIENCE;
 let adsInitialization;
 
 function initializeAdsAfterConsent() {
   if (!adsInitialization) {
     adsInitialization = (async () => {
-      // UMP checks consent and shows a configured privacy form when required.
+      // Do not initialize or request ads until the publisher confirms the app's
+      // intended audience. The child-directed flag is a legal declaration.
+      if (!["children", "general"].includes(ADS_AUDIENCE)) {
+        throw new Error("Set EXPO_PUBLIC_ADS_AUDIENCE to children or general after confirming the target audience.");
+      }
+
       await AdsConsent.gatherConsent();
       const consent = await AdsConsent.getConsentInfo();
       if (!consent.canRequestAds) throw new Error("Ad consent does not allow ad requests.");
 
-      await mobileAds().setRequestConfiguration({
+      const requestConfiguration = {
         maxAdContentRating: MaxAdContentRating.G,
-        tagForChildDirectedTreatment: true,
         testDeviceIdentifiers: ["EMULATOR"]
-      });
+      };
+      if (ADS_AUDIENCE === "children") {
+        requestConfiguration.tagForChildDirectedTreatment = true;
+      }
+
+      await mobileAds().setRequestConfiguration(requestConfiguration);
       await mobileAds().initialize();
     })();
   }
@@ -40,7 +49,7 @@ export default function AdBanner() {
     initializeAdsAfterConsent()
       .then(() => { if (mounted) setReady(true); })
       .catch(() => {
-        // Fail closed: do not request ads if consent or SDK setup fails.
+        // Fail closed if audience, consent, or SDK configuration is missing.
         if (mounted) setFailed(true);
       });
     return () => { mounted = false; };
