@@ -149,8 +149,8 @@ begin
      or content_text ~* '(password|passcode|api[_ -]?key|access[_ -]?token|secret)\s*[:=]\s*\S+'
      or content_text ~* '(send|share|post|dm|message)\s+(me\s+)?(your|the)\s+(password|passcode|phone number|email address|api key)'
      or content_text ~* 'free money|guaranteed profit|click here to claim|limited time offer'
-     or content_text ~* '(.)\\1{12,}'
-     or content_text ~* '(\\+?[0-9][0-9 ()./-]{7,}[0-9])'
+     or content_text ~* '(.)\1{12,}'
+     or content_text ~* '(\+?[0-9][0-9 ()./-]{7,}[0-9])'
      or link_count > 3 then
     new.status := 'pending';
   else
