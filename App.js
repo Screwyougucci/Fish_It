@@ -11,17 +11,19 @@ import SkillTree from "./src/components/SkillTree";
 import { EXTRA_LESSONS } from "./src/lessons/extraLessons";
 import LearningPath from "./src/components/LearningPath";
 import QuizLesson from "./src/components/QuizLesson";
+import AudienceGate from "./src/components/AudienceGate";
 import LessonComplete from "./src/components/LessonComplete";
 import StreakCalendar from "./src/components/StreakCalendar";
-import { checkCodeLesson, checkQuiz } from "./src/engine/checker";
-import { localDateKey, recordLearningDay } from "./src/engine/streaks";
-import { canEarnDailyRewardedBonus, grantDailyRewardedBonus } from "./src/engine/adRewards";
+import { checkCodeLesson } from "./src/engine/checker";
+import { recordLearningDay } from "./src/engine/streaks";
+import { QUIZ_BANKS } from "./src/lessons/quizBanks";
 import { canModerate } from "./src/engine/moderation";
 import { isSupabaseConfigured, supabase } from "./src/services/supabase";
 import { registerWithEmail, signInWithEmail, signInWithGoogle, signOut } from "./src/services/auth";
 import { createForumPost, loadForumPosts, reportForumPost, loadModerationQueue, loadForumReports, reviewForumPost } from "./src/services/community";
 import { loadCloudProgress, saveCloudProgress } from "./src/services/progressSync";
 import AdBanner from "./src/components/AdBanner";
+import { ADULT_ADS_ENABLED } from "./src/services/ads";
 import { createProjectId, normalizeTechStack, validateProject, visibleProjectsForUser } from "./src/engine/projects";
 import { loadUserProjects, saveUserProjects, deleteUserProject } from "./src/services/projects";
 
@@ -43,6 +45,13 @@ for (const [trackId, additions] of Object.entries(EXTRA_LESSONS)) {
   const existing = LESSONS[trackId] || [];
   const existingIds = new Set(existing.map((item) => item.id));
   LESSONS[trackId] = [...existing, ...additions.filter((item) => !existingIds.has(item.id))];
+}
+
+// Upgrade the first lessons in each path to a guided three-question knowledge check.
+for (const list of [...Object.values(LESSONS), ...Object.values(CAREER_LESSONS)]) {
+  for (const item of list) {
+    if (QUIZ_BANKS[item.id]) item.quiz = { ...item.quiz, questions: QUIZ_BANKS[item.id] };
+  }
 }
 
 const GREEN = "#A7FF35";
@@ -82,12 +91,10 @@ export default function App() {
   const [selectedTrack, setSelectedTrack] = useState(null);
   const [lessonIndex, setLessonIndex] = useState(0);
   const [code, setCode] = useState("");
-  const [selectedAnswer, setSelectedAnswer] = useState(null);
-  const [quizResult, setQuizResult] = useState(null);
   const [completionXp, setCompletionXp] = useState(10);
   const [codeResult, setCodeResult] = useState(null);
   const [state, setState] = useState({
-    completed: {}, streak: EMPTY_STREAK, xp: 0, guest: true, username: "Guest learner", projects: []
+    completed: {}, streak: EMPTY_STREAK, xp: 0, guest: true, username: "Guest learner", projects: [], ageGroup: null
   });
   const [loaded, setLoaded] = useState(false);
   const [authSession, setAuthSession] = useState(null);
@@ -215,8 +222,6 @@ export default function App() {
     if (!nextLesson || (previous && !state.completed?.[previous.id])) return;
     setLessonIndex(index);
     setCode(nextLesson.starterCode || "");
-    setSelectedAnswer(null);
-    setQuizResult(null);
     setCodeResult(null);
     setScreen("lesson");
   };
@@ -234,19 +239,11 @@ export default function App() {
     });
   };
 
-  const submitQuiz = () => {
-    const result = checkQuiz(selectedAnswer, lesson.quiz);
-    setQuizResult(result);
-    if (result.ok) {
-      setCompletionXp(state.completed?.[lesson.id] ? 0 : 10);
-      completeLesson();
-      setScreen("lessonComplete");
-    }
-  };
-
-  const claimRewardedBonus = () => {
-    const today = localDateKey();
-    setState((current) => grantDailyRewardedBonus(current, today).state);
+  const finishQuizLesson = () => {
+    if (!lesson) return;
+    setCompletionXp(state.completed?.[lesson.id] ? 0 : 10);
+    completeLesson();
+    setScreen("lessonComplete");
   };
 
   const runCode = async () => {
@@ -438,6 +435,10 @@ export default function App() {
     return <SafeAreaView style={styles.safe}><View style={styles.loading}><ActivityIndicator color={GREEN} /><Text style={styles.muted}>Loading your learning journey…</Text></View></SafeAreaView>;
   }
 
+  if (screen === "audienceGate" || !["under13", "teen", "adult", "unspecified"].includes(state.ageGroup)) {
+    return <AudienceGate onSelect={(ageGroup) => { setState((current) => ({ ...current, ageGroup })); setScreen("home"); }} />;
+  }
+
   if (screen === "skillTree") {
     return <SkillTree tracks={CAREER_TRACKS} lessonsByTrack={CAREER_LESSONS} completed={state.completed} xp={state.xp || 0} onOpenTrack={openTrack} onBack={() => setScreen("home")} />;
   }
@@ -452,8 +453,6 @@ export default function App() {
         trackName={selectedTrack.name}
         lessonTitle={lesson.title}
         xp={completionXp}
-        canEarnRewardedBonus={canEarnDailyRewardedBonus(state, localDateKey())}
-        onRewardEarned={claimRewardedBonus}
         onContinue={() => setScreen("path")}
       />
     );
@@ -467,10 +466,7 @@ export default function App() {
         lessonIndex={lessonIndex}
         totalLessons={lessons.length}
         xp={state.xp || 0}
-        selectedAnswer={selectedAnswer}
-        quizResult={quizResult}
-        onSelectAnswer={(index) => { setSelectedAnswer(index); setQuizResult(null); }}
-        onSubmit={submitQuiz}
+        onComplete={finishQuizLesson}
         code={code}
         onChangeCode={(value) => { setCode(value); setCodeResult(null); }}
         codeResult={codeResult}
@@ -501,7 +497,6 @@ export default function App() {
               <Stat value={String(state.streak?.longestStreak || 0)} label="BEST STREAK" />
             </View>
             <StreakCalendar activityDates={state.streak?.activityDates || []} />
-            {state.unlockedBadges?.includes("rewarded-builder") && <Text style={styles.success}>🏅 BUILDER BADGE UNLOCKED</Text>}
             <View style={styles.progressHeader}><Text style={styles.progressLabel}>OVERALL PROGRESS</Text><Text style={styles.progressValue}>{progress}%</Text></View>
             <View style={styles.progressTrack}><View style={[styles.progressFill, { width: progress + "%" }]} /></View>
           </View>
@@ -558,11 +553,13 @@ export default function App() {
             <Button title="＋  CREATE A PROJECT" onPress={startNewProject} />
           </View>
 
-          <View style={styles.adSlot}>
-            <Text style={styles.adLabel}>ADVERTISEMENT • GOOGLE ADMOB TEST</Text>
-            <AdBanner />
-            <Text style={styles.adCopy}>Test ads only. Production ads stay disabled until AdMob account IDs, consent, and age-appropriate settings are configured.</Text>
-          </View>
+          {state.ageGroup === "adult" && ADULT_ADS_ENABLED && (
+            <View style={styles.adSlot}>
+              <Text style={styles.adLabel}>ADVERTISEMENT</Text>
+              <AdBanner ageGroup={state.ageGroup} />
+              <Text style={styles.adCopy}>Only adult learners may see a non-personalized, G-rated banner. Younger learners do not receive ads.</Text>
+            </View>
+          )}
           <Text style={styles.footerNote}>FISH_IT • BUILT FOR CURIOUS MINDS</Text>
         </ScrollView>
       )}
@@ -654,6 +651,7 @@ export default function App() {
             {isSignedIn ? <Button title="SIGN OUT" onPress={doSignOut} secondary /> : <Button title="CREATE ACCOUNT / SIGN IN" onPress={() => { setAuthMode("signin"); setNotice(""); setScreen("auth"); }} />}
             {!isSignedIn && <Text style={styles.muted}>Guest progress stays on this device. Create an account to enable cloud sync.</Text>}
           </View>
+          <Button title="UPDATE AGE SETTINGS" onPress={() => setScreen("audienceGate")} secondary />
           <Button title="HELP CENTER" onPress={() => setScreen("help")} secondary />
           <Button title="COMMUNITY FORUM" onPress={() => { setScreen("forum"); refreshForum(); }} secondary />
         </ScrollView>
