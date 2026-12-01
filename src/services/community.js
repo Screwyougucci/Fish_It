@@ -1,5 +1,6 @@
 import { isSupabaseConfigured, supabase } from "./supabase";
 import { isAllowedModerationDecision } from "../engine/moderation";
+import { assessForumContent } from "../engine/forumFilters";
 
 export async function loadForumPosts(track = "all") {
   if (!isSupabaseConfigured) throw new Error("The community forum needs the Supabase backend configured.");
@@ -17,13 +18,17 @@ export async function createForumPost({ title, body, track }) {
   if (!isSupabaseConfigured) throw new Error("The community forum needs the Supabase backend configured.");
   const { data: authData } = await supabase.auth.getUser();
   if (!authData?.user) throw new Error("Sign in to publish a forum post.");
+  const assessment = assessForumContent({ title, body });
+  if (!assessment.ok) throw new Error(assessment.message);
   const { error } = await supabase.from("forum_posts").insert({
     user_id: authData.user.id,
     title: title.trim(),
     body: body.trim(),
-    track
+    track,
+    status: assessment.status
   });
   if (error) throw error;
+  return assessment;
 }
 
 export async function reportForumPost(postId, reason) {
