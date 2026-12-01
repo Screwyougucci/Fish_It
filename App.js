@@ -817,6 +817,7 @@ const styles = StyleSheet.create({
   fieldLabel: { color: GREEN, fontSize: 9, fontWeight: "900", letterSpacing: 1.2, marginBottom: 7, marginTop: 5 },
   field: { backgroundColor: "#050805", borderWidth: 1, borderColor: "#2B3A26", borderRadius: 10, color: "#F0F5EC", padding: 12, fontSize: 13 },
   messageField: { minHeight: 105, textAlignVertical: "top" },
+  projectEditor: { minHeight: 230, fontFamily: "monospace", lineHeight: 19 },
   linkText: { color: GREEN, fontSize: 10, fontWeight: "900", textAlign: "center", marginTop: 16 },
   noticeText: { color: "#F2C77B", fontSize: 11, lineHeight: 18, marginTop: 10 },
   chipWrap: { flexDirection: "row", flexWrap: "wrap", marginBottom: 10 },
