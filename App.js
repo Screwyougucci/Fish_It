@@ -5,6 +5,8 @@ import {
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { TRACKS, LESSONS } from "./src/lessons/lessons";
+import { CAREER_TRACKS, CAREER_LESSONS } from "./src/lessons/careerPaths";
+import { EXTRA_LESSONS } from "./src/lessons/extraLessons";
 import LearningPath from "./src/components/LearningPath";
 import StreakCalendar from "./src/components/StreakCalendar";
 import { checkCodeLesson, checkQuiz } from "./src/engine/checker";
@@ -15,6 +17,16 @@ import { registerWithEmail, signInWithEmail, signInWithGoogle, signOut } from ".
 import { createForumPost, loadForumPosts, reportForumPost, loadModerationQueue, loadForumReports, reviewForumPost } from "./src/services/community";
 import { loadCloudProgress, saveCloudProgress } from "./src/services/progressSync";
 import AdBanner from "./src/components/AdBanner";
+import { createProjectId, normalizeTechStack, validateProject, visibleProjectsForUser } from "./src/engine/projects";
+import { loadUserProjects, saveUserProjects, deleteUserProject } from "./src/services/projects";
+
+
+// Merge the expanded language lessons once, while remaining safe during Fast Refresh.
+for (const [trackId, additions] of Object.entries(EXTRA_LESSONS)) {
+  const existing = LESSONS[trackId] || [];
+  const existingIds = new Set(existing.map((item) => item.id));
+  LESSONS[trackId] = [...existing, ...additions.filter((item) => !existingIds.has(item.id))];
+}
 
 const GREEN = "#A7FF35";
 const MUTED = "#91A18D";
@@ -57,7 +69,7 @@ export default function App() {
   const [quizResult, setQuizResult] = useState(null);
   const [codeResult, setCodeResult] = useState(null);
   const [state, setState] = useState({
-    completed: {}, streak: EMPTY_STREAK, xp: 0, guest: true, username: "Guest learner"
+    completed: {}, streak: EMPTY_STREAK, xp: 0, guest: true, username: "Guest learner", projects: []
   });
   const [loaded, setLoaded] = useState(false);
   const [authSession, setAuthSession] = useState(null);
@@ -75,6 +87,13 @@ export default function App() {
   const [postTitle, setPostTitle] = useState("");
   const [postBody, setPostBody] = useState("");
   const [postCategory, setPostCategory] = useState("general");
+  const [editingProjectId, setEditingProjectId] = useState(null);
+  const [projectTitle, setProjectTitle] = useState("");
+  const [projectDescription, setProjectDescription] = useState("");
+  const [projectCategory, setProjectCategory] = useState("Website");
+  const [projectTech, setProjectTech] = useState("");
+  const [projectStatus, setProjectStatus] = useState("idea");
+  const [projectContent, setProjectContent] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -127,17 +146,44 @@ export default function App() {
   }, [authSession?.user?.id, loaded]);
 
   useEffect(() => {
+    const userId = authSession?.user?.id;
+    if (!loaded || !userId) return;
+    let active = true;
+    loadUserProjects(userId).then(async (remoteProjects) => {
+      if (!active) return;
+      const remoteWithOwner = remoteProjects.map((project) => ({ ...project, ownerId: userId }));
+      const remoteIds = new Set(remoteWithOwner.map((project) => project.id));
+      const availableLocal = (state.projects || []).filter((project) => !project.ownerId || project.ownerId === userId);
+      const localOnly = availableLocal.filter((project) => !remoteIds.has(project.id));
+      const merged = [...remoteWithOwner, ...localOnly.map((project) => ({ ...project, ownerId: userId }))];
+      setState((current) => {
+        const latest = current.projects || [];
+        const ids = new Set(merged.map((project) => project.id));
+        const otherAccounts = latest.filter((project) => project.ownerId && project.ownerId !== userId);
+        const latestLocal = latest.filter((project) => !project.ownerId && !ids.has(project.id));
+        return { ...current, projects: [...merged, ...latestLocal, ...otherAccounts] };
+      });
+      if (localOnly.length) await saveUserProjects(userId, localOnly);
+    }).catch((error) => {
+      if (active) setNotice("Projects could not be synced: " + error.message);
+    });
+    return () => { active = false; };
+  }, [authSession?.user?.id, loaded]);
+
+  useEffect(() => {
     if (!cloudUserId || cloudUserId !== authSession?.user?.id) return;
     saveCloudProgress(cloudUserId, state).catch((error) => setNotice("Cloud progress could not be saved: " + error.message));
   }, [state, cloudUserId, authSession?.user?.id]);
 
-  const lessons = selectedTrack ? (LESSONS[selectedTrack.id] || []) : [];
+  const lessons = selectedTrack ? (CAREER_LESSONS[selectedTrack.id] || LESSONS[selectedTrack.id] || []) : [];
   const lesson = lessons[lessonIndex];
   const completedCount = Object.keys(state.completed || {}).filter((key) => state.completed[key]).length;
-  const totalLessons = Object.values(LESSONS).reduce((sum, list) => sum + list.length, 0);
+  const allLessonLists = [...Object.values(LESSONS), ...Object.values(CAREER_LESSONS)];
+  const totalLessons = allLessonLists.reduce((sum, list) => sum + list.length, 0);
   const progress = Math.round((completedCount / Math.max(totalLessons, 1)) * 100);
   const isSignedIn = Boolean(authSession?.user);
   const isModerator = canModerate(authSession?.user);
+  const visibleProjects = visibleProjectsForUser(state.projects || [], authSession?.user?.id || null);
 
   const openTrack = (track) => {
     setSelectedTrack(track);
@@ -145,8 +191,9 @@ export default function App() {
   };
 
   const openLesson = (index) => {
-    const nextLesson = (LESSONS[selectedTrack.id] || [])[index];
-    const previous = (LESSONS[selectedTrack.id] || [])[index - 1];
+    const trackLessons = CAREER_LESSONS[selectedTrack.id] || LESSONS[selectedTrack.id] || [];
+    const nextLesson = trackLessons[index];
+    const previous = trackLessons[index - 1];
     if (!nextLesson || (previous && !state.completed?.[previous.id])) return;
     setLessonIndex(index);
     setCode(nextLesson.starterCode || "");
@@ -246,26 +293,115 @@ export default function App() {
     ]);
   };
 
+  const startNewProject = () => {
+    setEditingProjectId(null);
+    setProjectTitle("");
+    setProjectDescription("");
+    setProjectCategory("Website");
+    setProjectTech("");
+    setProjectStatus("idea");
+    setProjectContent("");
+    setNotice("");
+    setScreen("projectEditor");
+  };
+
+  const startProjectFromLesson = () => {
+    if (!lesson?.project) return;
+    setEditingProjectId(null);
+    setProjectTitle(lesson.title.replace(/^Capstone:\s*/, ""));
+    setProjectDescription(lesson.project);
+    setProjectCategory(selectedTrack?.id === "frontend" ? "Website" : selectedTrack?.id === "backend" ? "API / Backend" : selectedTrack?.id === "mobile-apps" ? "Mobile app" : selectedTrack?.id === "full-stack" ? "Full-stack app" : "Personal");
+    setProjectTech(selectedTrack?.id === "frontend" ? "HTML, CSS, JavaScript, React" : selectedTrack?.id === "backend" ? "Node.js, API, SQL" : selectedTrack?.id === "mobile-apps" ? "React Native, Expo" : "JavaScript, React, SQL");
+    setProjectStatus("in_progress");
+    setProjectContent("PROJECT BRIEF\n" + lesson.project + "\n\nPLAN\n1. Break the work into small milestones.\n2. Build the smallest working version.\n3. Test it and fix issues.\n4. Write a README and save your work in Git.\n\nYOUR NOTES / CODE\n");
+    setNotice("");
+    setScreen("projectEditor");
+  };
+
+  const editProject = (project) => {
+    setEditingProjectId(project.id);
+    setProjectTitle(project.title || "");
+    setProjectDescription(project.description || "");
+    setProjectCategory(project.category || "Personal");
+    setProjectTech((project.techStack || []).join(", "));
+    setProjectStatus(project.status || "in_progress");
+    setProjectContent(project.content || "");
+    setNotice("");
+    setScreen("projectEditor");
+  };
+
+  const saveProject = async () => {
+    const project = {
+      id: editingProjectId || createProjectId(),
+      ownerId: isSignedIn ? authSession.user.id : null,
+      title: projectTitle.trim(),
+      description: projectDescription.trim(),
+      category: projectCategory,
+      techStack: normalizeTechStack(projectTech),
+      status: projectStatus,
+      content: projectContent,
+      createdAt: (state.projects || []).find((item) => item.id === editingProjectId)?.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+    const validation = validateProject(project);
+    if (!validation.ok) { setNotice(validation.message); return; }
+    setBusy(true); setNotice("");
+    setState((current) => ({
+      ...current,
+      projects: [project, ...(current.projects || []).filter((item) => item.id !== project.id)]
+    }));
+    setScreen("projects");
+    setNotice(isSignedIn ? "Project saved on this device. Syncing to your account…" : "Project saved on this device.");
+    try {
+      if (isSignedIn) {
+        await saveUserProjects(authSession.user.id, [project]);
+        setNotice("Project saved and synced to your account.");
+      }
+    } catch (error) {
+      setNotice("Project is saved on this device, but cloud sync failed: " + error.message);
+    } finally { setBusy(false); }
+  };
+
+  const removeProject = (project) => {
+    Alert.alert("Delete project", "Delete " + project.title + "? This cannot be undone.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Delete", style: "destructive", onPress: async () => {
+        setBusy(true);
+        try {
+          if (isSignedIn) await deleteUserProject(authSession.user.id, project.id);
+          setState((current) => ({ ...current, projects: (current.projects || []).filter((item) => item.id !== project.id) }));
+          setNotice("Project deleted.");
+        } catch (error) { setNotice("Project could not be deleted: " + error.message); }
+        finally { setBusy(false); }
+      }}
+    ]);
+  };
+
   const publishPost = async () => {
     setBusy(true); setNotice("");
     try {
-      await createForumPost({ title: postTitle, body: postBody, track: postCategory });
+      const assessment = await createForumPost({ title: postTitle, body: postBody, track: postCategory });
       setPostTitle(""); setPostBody("");
       await refreshForum();
-      setNotice("Your post was submitted for moderator approval. It will appear in the public forum after review.");
+      setNotice(assessment.message);
     } catch (error) { setNotice(error.message); }
     finally { setBusy(false); }
   };
 
   const askReport = (post) => {
-    Alert.alert("Report this post", "Send this post to the moderation queue for review?", [
-      { text: "Cancel", style: "cancel" },
-      { text: "Report", style: "destructive", onPress: async () => {
-        try {
-          await reportForumPost(post.id, "Community guidelines concern");
-          setNotice("Report submitted for moderator review.");
-        } catch (error) { setNotice(error.message); }
-      }}
+    const sendReport = async (reason) => {
+      try {
+        await reportForumPost(post.id, reason);
+        setNotice("Report submitted. A moderator can review this post.");
+      } catch (error) { setNotice(error.message); }
+    };
+    Alert.alert("Report this post", "Choose the reason that best describes the problem.", [
+      { text: "Spam or scam", onPress: () => sendReport("Spam or scam") },
+      { text: "Harassment or bullying", onPress: () => sendReport("Harassment or bullying") },
+      { text: "Personal information", onPress: () => sendReport("Personal information") },
+      { text: "Unsafe or harmful content", onPress: () => sendReport("Unsafe or harmful content") },
+      { text: "Other", onPress: () => sendReport("Other community-guidelines concern") },
+      { text: "Cancel", style: "cancel" }
     ]);
   };
 
@@ -276,7 +412,7 @@ export default function App() {
   }
 
   if (screen === "path" && selectedTrack) {
-    return <LearningPath track={selectedTrack} lessons={LESSONS[selectedTrack.id] || []} completed={state.completed} xp={state.xp || 0} onOpen={openLesson} onBack={() => setScreen("home")} />;
+    return <LearningPath track={selectedTrack} lessons={CAREER_LESSONS[selectedTrack.id] || LESSONS[selectedTrack.id] || []} completed={state.completed} xp={state.xp || 0} onOpen={openLesson} onBack={() => setScreen("home")} />;
   }
 
   if (screen === "lesson" && selectedTrack && lesson) {
@@ -299,6 +435,7 @@ export default function App() {
           <View style={styles.panel}>
             <Text style={styles.sectionTitle}>YOUR MISSION</Text>
             <Text style={styles.body}>{lesson.task}</Text>
+            {lesson.project && <Button title="＋  CREATE THIS AS MY PROJECT" onPress={startProjectFromLesson} />}
           </View>
           <View style={styles.panel}>
             <Text style={styles.sectionTitle}>TRY IT YOURSELF</Text>
@@ -349,7 +486,7 @@ export default function App() {
             <View style={styles.progressTrack}><View style={[styles.progressFill, { width: progress + "%" }]} /></View>
           </View>
 
-          <View style={styles.sectionHeader}><Text style={styles.sectionHeading}>YOUR COURSES</Text><Text style={styles.trackCount}>08 PATHS</Text></View>
+          <View style={styles.sectionHeader}><Text style={styles.sectionHeading}>YOUR COURSES</Text><Text style={styles.trackCount}>8 TECH TRACKS</Text></View>
           {TRACKS.map((track, index) => {
             const trackLessons = LESSONS[track.id] || [];
             const done = trackLessons.filter((item) => state.completed?.[item.id]).length;
@@ -367,12 +504,116 @@ export default function App() {
             );
           })}
 
+          
+          <View style={styles.sectionHeader}><Text style={styles.sectionHeading}>BECOME A DEVELOPER</Text><Text style={styles.trackCount}>5 CAREER PATHS</Text></View>
+          <Text style={styles.body}>Choose a destination. Each path starts from zero and builds toward real portfolio projects.</Text>
+          {CAREER_TRACKS.map((track) => {
+            const trackLessons = CAREER_LESSONS[track.id] || [];
+            const done = trackLessons.filter((item) => state.completed?.[item.id]).length;
+            return (
+              <TouchableOpacity key={track.id} style={styles.pathCard} onPress={() => openTrack(track)}>
+                <View style={[styles.pathIcon, { borderColor: track.color + "88" }]}><Text style={[styles.pathIconText, { color: track.color }]}>{track.symbol}</Text></View>
+                <View style={styles.pathInfo}>
+                  <View style={styles.pathTitleRow}><Text style={styles.pathTitle}>{track.name}</Text><Text style={styles.pathProgress}>{done}/{trackLessons.length}</Text></View>
+                  <Text style={styles.pathDescription}>{track.description}</Text>
+                  <View style={styles.pathBar}><View style={[styles.pathBarFill, { width: (trackLessons.length ? done / trackLessons.length * 100 : 0) + "%", backgroundColor: track.color }]} /></View>
+                  <Text style={styles.pathSub}>{done === trackLessons.length ? "PATH COMPLETED" : done ? "KEEP BUILDING" : "START FROM ZERO"}</Text>
+                </View>
+                <Text style={styles.pathArrow}>›</Text>
+              </TouchableOpacity>
+            );
+          })}
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionHeading}>YOUR PROJECTS</Text>
+            <TouchableOpacity onPress={() => setScreen("projects")}><Text style={styles.linkText}>OPEN MY PROJECTS</Text></TouchableOpacity>
+          </View>
+          <View style={styles.panel}>
+            <Text style={styles.question}>{visibleProjects.length} personal projects saved</Text>
+            <Text style={styles.body}>Build websites, apps, APIs, games, and full-stack products as you learn.</Text>
+            <Button title="＋  CREATE A PROJECT" onPress={startNewProject} />
+          </View>
+
           <View style={styles.adSlot}>
             <Text style={styles.adLabel}>ADVERTISEMENT • GOOGLE ADMOB TEST</Text>
             <AdBanner />
             <Text style={styles.adCopy}>Test ads only. Production ads stay disabled until AdMob account IDs, consent, and age-appropriate settings are configured.</Text>
           </View>
           <Text style={styles.footerNote}>FISH_IT • BUILT FOR CURIOUS MINDS</Text>
+        </ScrollView>
+      )}
+
+      {screen === "projects" && (
+        <ScrollView contentContainerStyle={styles.pageContent}>
+          <Text style={styles.eyebrow}>YOUR PERSONAL WORKSPACE</Text>
+          <Text style={styles.pageTitle}>My Projects</Text>
+          <Text style={styles.body}>Your own websites, mobile apps, APIs, games, and experiments. Start small, keep improving, and build a portfolio.</Text>
+          <View style={styles.panel}>
+            <View style={styles.pathTitleRow}>
+              <View><Text style={styles.statValue}>{visibleProjects.length}</Text><Text style={styles.statLabel}>SAVED PROJECTS</Text></View>
+              <View><Text style={styles.statValue}>{visibleProjects.filter((item) => item.status === "completed").length}</Text><Text style={styles.statLabel}>COMPLETED</Text></View>
+              <View><Text style={styles.statValue}>{visibleProjects.filter((item) => item.status === "in_progress").length}</Text><Text style={styles.statLabel}>IN PROGRESS</Text></View>
+            </View>
+            <Button title="＋  NEW PROJECT" onPress={startNewProject} />
+          </View>
+          {visibleProjects.length === 0 ? (
+            <View style={styles.panel}>
+              <Text style={styles.question}>Your workspace is ready.</Text>
+              <Text style={styles.body}>Create your first project, or finish a career-path capstone and turn its brief into a project automatically.</Text>
+              <Button title="CREATE MY FIRST PROJECT" onPress={startNewProject} />
+            </View>
+          ) : visibleProjects.map((project) => (
+            <View key={project.id} style={styles.panel}>
+              <View style={styles.pathTitleRow}>
+                <Text style={styles.question}>{project.title}</Text>
+                <Text style={styles.pathProgress}>{project.status.replace("_", " ").toUpperCase()}</Text>
+              </View>
+              <Text style={styles.muted}>{project.category} • Updated {project.updatedAt ? new Date(project.updatedAt).toLocaleDateString() : "just now"}</Text>
+              <Text style={styles.body}>{project.description || "No description yet."}</Text>
+              {(project.techStack || []).length > 0 && (
+                <View style={styles.chipWrap}>
+                  {project.techStack.map((tech) => <View key={tech} style={styles.chip}><Text style={styles.chipText}>{tech}</Text></View>)}
+                </View>
+              )}
+              <View style={styles.chipWrap}>
+                <Button title="OPEN / EDIT" onPress={() => editProject(project)} />
+                <Button title="DELETE" onPress={() => removeProject(project)} secondary />
+              </View>
+            </View>
+          ))}
+          <Text style={styles.muted}>{isSignedIn ? "Signed-in projects sync to your account." : "Guest projects are saved on this device. Create an account to sync projects across devices."}</Text>
+          {showNotice}
+        </ScrollView>
+      )}
+
+      {screen === "projectEditor" && (
+        <ScrollView contentContainerStyle={styles.pageContent}>
+          <TouchableOpacity onPress={() => setScreen("projects")}><Text style={styles.backText}>‹  MY PROJECTS</Text></TouchableOpacity>
+          <Text style={styles.eyebrow}>YOUR WORK • YOUR RULES</Text>
+          <Text style={styles.pageTitle}>{editingProjectId ? "Edit project" : "Create a project"}</Text>
+          <View style={styles.panel}>
+            <Field label="PROJECT NAME" value={projectTitle} onChangeText={setProjectTitle} placeholder="My awesome app" autoCapitalize="sentences" />
+            <Text style={styles.fieldLabel}>DESCRIPTION / GOAL</Text>
+            <TextInput value={projectDescription} onChangeText={setProjectDescription} multiline maxLength={500} placeholder="What are you building, and who is it for?" placeholderTextColor="#64715F" style={[styles.field, styles.messageField]} />
+            <Text style={styles.fieldLabel}>PROJECT TYPE</Text>
+            <View style={styles.chipWrap}>
+              {["Website", "Mobile app", "API / Backend", "Full-stack", "Game", "Tool", "Personal"].map((category) => (
+                <TouchableOpacity key={category} onPress={() => setProjectCategory(category)} style={[styles.chip, projectCategory === category && styles.chipActive]}><Text style={styles.chipText}>{category}</Text></TouchableOpacity>
+              ))}
+            </View>
+            <Field label="TECH STACK (COMMA SEPARATED)" value={projectTech} onChangeText={setProjectTech} placeholder="React, TypeScript, Node.js, SQL" autoCapitalize="words" />
+            <Text style={styles.fieldLabel}>STATUS</Text>
+            <View style={styles.chipWrap}>
+              {[["idea", "IDEA"], ["in_progress", "IN PROGRESS"], ["completed", "COMPLETED"]].map(([value, label]) => (
+                <TouchableOpacity key={value} onPress={() => setProjectStatus(value)} style={[styles.chip, projectStatus === value && styles.chipActive]}><Text style={styles.chipText}>{label}</Text></TouchableOpacity>
+              ))}
+            </View>
+            <Text style={styles.fieldLabel}>NOTES, PLAN, OR CODE</Text>
+            <TextInput value={projectContent} onChangeText={setProjectContent} multiline maxLength={20000} autoCapitalize="none" autoCorrect={false} spellCheck={false} textAlignVertical="top" placeholder="Write your plan, milestones, snippets, and progress here..." placeholderTextColor="#64715F" style={[styles.field, styles.projectEditor]} />
+            <Text style={styles.muted}>{projectContent.length}/20,000 characters • Fish_It stores your work; it does not execute code yet.</Text>
+            <Button title={busy ? "SAVING…" : "SAVE PROJECT"} onPress={saveProject} disabled={busy} />
+            <Button title="CANCEL" onPress={() => setScreen("projects")} secondary disabled={busy} />
+            {showNotice}
+          </View>
         </ScrollView>
       )}
 
@@ -421,11 +662,11 @@ export default function App() {
           <Text style={styles.pageTitle}>Help center</Text>
           <Text style={styles.body}>Quick answers to help you keep learning.</Text>
           {[
-            ["How do I save my progress?", "Guest progress is saved on this phone. Create an account and configure cloud sync to carry progress between devices."],
+            ["How do I save my progress and projects?", "Guest progress and projects stay on this phone. Sign in with an account and configure Supabase to sync them across devices."],
             ["Why doesn't Run execute my code yet?", "The secure code runner is not connected yet. Fish_It will never execute untrusted code directly on your phone or an unrestricted server."],
             ["How do streaks work?", "Complete a lesson challenge on a local calendar day. Practice again the next day to keep your streak going."],
             ["How do I change my username or password?", "Account settings will be expanded with profile management and password recovery when the authentication backend is configured."],
-            ["How do I report something in the forum?", "Use the report action on a post. Reports should be reviewed by moderators before action is taken."]
+            ["How do I report something in the forum?", "Open a post and choose REPORT POST. Pick the reason. Reports go to the moderator review area."]
           ].map(([q,a]) => <View key={q} style={styles.panel}><Text style={styles.question}>{q}</Text><Text style={styles.body}>{a}</Text></View>)}
           <View style={styles.panel}><Text style={styles.sectionTitle}>NEED MORE HELP?</Text><Text style={styles.body}>A direct support contact will be published before launch. Please do not share passwords or private information in support requests.</Text></View>
         </ScrollView>
@@ -439,7 +680,7 @@ export default function App() {
           {isModerator && (
             <View style={styles.panel}>
               <Text style={styles.sectionTitle}>MODERATOR CONTROL ROOM</Text>
-              <Text style={styles.body}>New posts stay hidden until approved. Review reports and remove harmful content.</Text>
+              <Text style={styles.body}>Safe posts publish immediately. Items caught by filters appear here for review; use reports to find content that needs attention.</Text>
               <Button title={busy ? "LOADING…" : "REFRESH MODERATION QUEUE"} onPress={refreshModeration} secondary disabled={busy} />
               <Text style={styles.fieldLabel}>PENDING POSTS ({moderationPosts.length})</Text>
               {moderationPosts.length === 0 ? <Text style={styles.muted}>No posts are waiting for review.</Text> : moderationPosts.map((item) => (
@@ -448,7 +689,7 @@ export default function App() {
                   <Text style={styles.question}>{item.title}</Text>
                   <Text style={styles.body}>{item.body}</Text>
                   <View style={styles.chipWrap}>
-                    <TouchableOpacity onPress={() => reviewPost(item, "approved")}><Text style={styles.linkText}>APPROVE</Text></TouchableOpacity>
+                    <TouchableOpacity onPress={() => reviewPost(item, "published")}><Text style={styles.linkText}>APPROVE</Text></TouchableOpacity>
                     <TouchableOpacity onPress={() => reviewPost(item, "rejected")}><Text style={styles.linkText}>REJECT</Text></TouchableOpacity>
                     <TouchableOpacity onPress={() => reviewPost(item, "removed")}><Text style={styles.linkText}>REMOVE</Text></TouchableOpacity>
                   </View>
@@ -460,7 +701,7 @@ export default function App() {
                   <Text style={styles.question}>{report.forum_posts?.title || "Post unavailable"}</Text>
                   <Text style={styles.body}>Reason: {report.reason}</Text>
                   <Text style={styles.muted}>Post status: {report.forum_posts?.status || "unknown"}</Text>
-                  {report.forum_posts?.status === "approved" && (
+                  {report.forum_posts?.status === "published" && (
                     <TouchableOpacity onPress={() => reviewPost(report.forum_posts, "removed")}><Text style={styles.linkText}>REMOVE REPORTED POST</Text></TouchableOpacity>
                   )}
                 </View>
@@ -472,7 +713,7 @@ export default function App() {
             <Field label="POST TITLE" value={postTitle} onChangeText={setPostTitle} placeholder="What are you working on?" autoCapitalize="sentences" />
             <Text style={styles.fieldLabel}>TRACK</Text>
             <View style={styles.chipWrap}>
-              {["general", ...TRACKS.map((t) => t.id)].map((track) => <TouchableOpacity key={track} onPress={() => setPostCategory(track)} style={[styles.chip, postCategory === track && styles.chipActive]}><Text style={styles.chipText}>{track}</Text></TouchableOpacity>)}
+              {["general", ...TRACKS.map((t) => t.id), ...CAREER_TRACKS.map((t) => t.id)].map((track) => <TouchableOpacity key={track} onPress={() => setPostCategory(track)} style={[styles.chip, postCategory === track && styles.chipActive]}><Text style={styles.chipText}>{track}</Text></TouchableOpacity>)}
             </View>
             <Text style={styles.fieldLabel}>MESSAGE</Text>
             <TextInput value={postBody} onChangeText={setPostBody} multiline placeholder="Share details. Don't include personal information." placeholderTextColor="#64715F" style={[styles.field, styles.messageField]} />
@@ -482,13 +723,13 @@ export default function App() {
           </View>
           <View style={styles.sectionHeader}><Text style={styles.sectionHeading}>RECENT DISCUSSIONS</Text><TouchableOpacity onPress={() => { setNotice(""); refreshForum(); }}><Text style={styles.linkText}>REFRESH</Text></TouchableOpacity></View>
           <View style={styles.chipWrap}>
-            {["all", "general", ...TRACKS.map((track) => track.id)].map((filter) => (
+            {["all", "general", ...TRACKS.map((track) => track.id), ...CAREER_TRACKS.map((track) => track.id)].map((filter) => (
               <TouchableOpacity key={filter} onPress={() => { setForumTrack(filter); setTimeout(() => loadForumPosts(filter).then(setPosts).catch((error) => setNotice(error.message)), 0); }} style={[styles.chip, forumTrack === filter && styles.chipActive]}><Text style={styles.chipText}>{filter}</Text></TouchableOpacity>
             ))}
           </View>
           {posts.length === 0 ? <View style={styles.panel}><Text style={styles.body}>No posts loaded yet. Connect the community backend and refresh to see discussions.</Text></View> : posts.map((post) => (
             <View key={post.id} style={styles.panel}>
-              <Text style={styles.eyebrow}>{post.track?.toUpperCase()} • {post.profiles?.username || "Learner"} • {(post.status || "approved").toUpperCase()}</Text>
+              <Text style={styles.eyebrow}>{post.track?.toUpperCase()} • {post.profiles?.username || "Learner"} • {post.status === "pending" ? "PENDING REVIEW" : "PUBLISHED"}</Text>
               <Text style={styles.question}>{post.title}</Text>
               <Text style={styles.body}>{post.body}</Text>
               {isSignedIn && <TouchableOpacity onPress={() => askReport(post)}><Text style={styles.linkText}>REPORT POST</Text></TouchableOpacity>}
@@ -508,7 +749,7 @@ function Stat({ value, label }) {
 }
 
 function BottomNav({ screen, setScreen }) {
-  const tabs = [{ id: "home", label: "LEARN", icon: "⌂" }, { id: "forum", label: "COMMUNITY", icon: "◎" }, { id: "help", label: "HELP", icon: "?" }, { id: "account", label: "PROFILE", icon: "◉" }];
+  const tabs = [{ id: "home", label: "LEARN", icon: "⌂" }, { id: "projects", label: "PROJECTS", icon: "▣" }, { id: "forum", label: "COMMUNITY", icon: "◎" }, { id: "help", label: "HELP", icon: "?" }, { id: "account", label: "PROFILE", icon: "◉" }];
   return <View style={styles.bottomNav}>{tabs.map((tab) => <TouchableOpacity key={tab.id} onPress={() => setScreen(tab.id)} style={styles.navItem}><Text style={[styles.navIcon, screen === tab.id && styles.green]}>{tab.icon}</Text><Text style={[styles.navLabel, screen === tab.id && styles.navLabelActive]}>{tab.label}</Text></TouchableOpacity>)}</View>;
 }
 
@@ -594,6 +835,7 @@ const styles = StyleSheet.create({
   fieldLabel: { color: GREEN, fontSize: 9, fontWeight: "900", letterSpacing: 1.2, marginBottom: 7, marginTop: 5 },
   field: { backgroundColor: "#050805", borderWidth: 1, borderColor: "#2B3A26", borderRadius: 10, color: "#F0F5EC", padding: 12, fontSize: 13 },
   messageField: { minHeight: 105, textAlignVertical: "top" },
+  projectEditor: { minHeight: 230, fontFamily: "monospace", lineHeight: 19 },
   linkText: { color: GREEN, fontSize: 10, fontWeight: "900", textAlign: "center", marginTop: 16 },
   noticeText: { color: "#F2C77B", fontSize: 11, lineHeight: 18, marginTop: 10 },
   chipWrap: { flexDirection: "row", flexWrap: "wrap", marginBottom: 10 },
