@@ -13,15 +13,17 @@ import LearningPath from "./src/components/LearningPath";
 import QuizLesson from "./src/components/QuizLesson";
 import AudienceGate from "./src/components/AudienceGate";
 import LessonComplete from "./src/components/LessonComplete";
+import DailyLimitScreen from "./src/components/DailyLimitScreen";
 import StreakCalendar from "./src/components/StreakCalendar";
 import { checkCodeLesson } from "./src/engine/checker";
-import { recordLearningDay } from "./src/engine/streaks";
+import { localDateKey, recordLearningDay } from "./src/engine/streaks";
+import { FREE_DAILY_LESSON_LIMIT, canCompleteFreeLesson, getDailyLessonUsage } from "./src/engine/dailyLessonCap";
 import { QUIZ_BANKS } from "./src/lessons/quizBanks";
 import { canModerate } from "./src/engine/moderation";
 import { isSupabaseConfigured, supabase } from "./src/services/supabase";
 import { registerWithEmail, signInWithEmail, signInWithGoogle, signOut } from "./src/services/auth";
 import { createForumPost, loadForumPosts, reportForumPost, loadModerationQueue, loadForumReports, reviewForumPost } from "./src/services/community";
-import { loadCloudProgress, saveCloudProgress } from "./src/services/progressSync";
+import { loadCloudProgress, saveCloudProgress, loadDailyLessonUsage, recordDailyLessonCompletion } from "./src/services/progressSync";
 import AdBanner from "./src/components/AdBanner";
 import { ADULT_ADS_ENABLED } from "./src/services/ads";
 import { createProjectId, normalizeTechStack, validateProject, visibleProjectsForUser } from "./src/engine/projects";
@@ -94,7 +96,7 @@ export default function App() {
   const [completionXp, setCompletionXp] = useState(10);
   const [codeResult, setCodeResult] = useState(null);
   const [state, setState] = useState({
-    completed: {}, streak: EMPTY_STREAK, xp: 0, guest: true, username: "Guest learner", projects: [], ageGroup: null
+    completed: {}, streak: EMPTY_STREAK, xp: 0, guest: true, username: "Guest learner", projects: [], ageGroup: null, dailyUsage: null
   });
   const [loaded, setLoaded] = useState(false);
   const [authSession, setAuthSession] = useState(null);
@@ -167,6 +169,15 @@ export default function App() {
     }).catch((error) => {
       if (active) setNotice("Cloud progress could not be loaded: " + error.message);
     }).finally(() => { if (active) setCloudUserId(userId); });
+    loadDailyLessonUsage(userId).then((usage) => {
+      if (!active || !usage) return;
+      setState((current) => ({
+        ...current,
+        dailyUsage: { date: usage.date, completedCount: usage.completedCount, completedLessonIds: [] }
+      }));
+    }).catch((error) => {
+      if (active) setNotice("Daily lesson tracking needs the Supabase daily lesson migration: " + error.message);
+    });
     return () => { active = false; };
   }, [authSession?.user?.id, loaded]);
 
@@ -207,6 +218,11 @@ export default function App() {
   const totalLessons = allLessonLists.reduce((sum, list) => sum + list.length, 0);
   const progress = Math.round((completedCount / Math.max(totalLessons, 1)) * 100);
   const isSignedIn = Boolean(authSession?.user);
+  const localDailyUsage = getDailyLessonUsage(state.dailyUsage, localDateKey());
+  const dailyUsageCount = isSignedIn
+    ? Math.max(0, Number(state.dailyUsage?.completedCount || 0))
+    : localDailyUsage.completedCount;
+  const dailyLessonsRemaining = Math.max(0, FREE_DAILY_LESSON_LIMIT - dailyUsageCount);
   const isModerator = canModerate(authSession?.user);
   const visibleProjects = visibleProjectsForUser(state.projects || [], authSession?.user?.id || null);
 
@@ -215,11 +231,42 @@ export default function App() {
     setScreen("path");
   };
 
-  const openLesson = (index) => {
+  const openLesson = async (index) => {
     const trackLessons = CAREER_LESSONS[selectedTrack.id] || LESSONS[selectedTrack.id] || [];
     const nextLesson = trackLessons[index];
     const previous = trackLessons[index - 1];
     if (!nextLesson || (previous && !state.completed?.[previous.id])) return;
+
+    // Replays are always free. Only a new lesson completion uses a daily slot.
+    if (!state.completed?.[nextLesson.id]) {
+      if (authSession?.user?.id) {
+        setBusy(true);
+        try {
+          const usage = await loadDailyLessonUsage(authSession.user.id);
+          setState((current) => ({
+            ...current,
+            dailyUsage: { date: usage.date, completedCount: usage.completedCount, completedLessonIds: [] }
+          }));
+          if (usage.completedCount >= FREE_DAILY_LESSON_LIMIT) {
+            setScreen("dailyLimit");
+            return;
+          }
+        } catch (error) {
+          Alert.alert("Daily lesson allowance unavailable", "Fish_It could not verify your free lesson allowance. Please try again after the server setup is complete. " + error.message);
+          return;
+        } finally {
+          setBusy(false);
+        }
+      } else {
+        const usage = getDailyLessonUsage(state.dailyUsage, localDateKey());
+        setState((current) => ({ ...current, dailyUsage: usage }));
+        if (usage.completedCount >= FREE_DAILY_LESSON_LIMIT) {
+          setScreen("dailyLimit");
+          return;
+        }
+      }
+    }
+
     setLessonIndex(index);
     setCode(nextLesson.starterCode || "");
     setCodeResult(null);
@@ -239,9 +286,37 @@ export default function App() {
     });
   };
 
-  const finishQuizLesson = () => {
+  const finishQuizLesson = async () => {
     if (!lesson) return;
-    setCompletionXp(state.completed?.[lesson.id] ? 0 : 10);
+    const alreadyCompleted = Boolean(state.completed?.[lesson.id]);
+
+    if (!alreadyCompleted) {
+      try {
+        if (authSession?.user?.id) {
+          const usage = await recordDailyLessonCompletion(authSession.user.id, lesson.id);
+          setState((current) => ({
+            ...current,
+            dailyUsage: { date: usage.date, completedCount: usage.completedCount, completedLessonIds: [] }
+          }));
+          if (!usage.allowed) {
+            setScreen("dailyLimit");
+            return;
+          }
+        } else {
+          const decision = canCompleteFreeLesson(state.dailyUsage, lesson.id, localDateKey());
+          setState((current) => ({ ...current, dailyUsage: decision.usage }));
+          if (!decision.allowed) {
+            setScreen("dailyLimit");
+            return;
+          }
+        }
+      } catch (error) {
+        Alert.alert("Could not save lesson", "Fish_It could not verify the daily free lesson allowance. Your lesson has not been unlocked. Please try again. " + error.message);
+        return;
+      }
+    }
+
+    setCompletionXp(alreadyCompleted ? 0 : 10);
     completeLesson();
     setScreen("lessonComplete");
   };
@@ -444,7 +519,25 @@ export default function App() {
   }
 
   if (screen === "path" && selectedTrack) {
-    return <LearningPath track={selectedTrack} lessons={CAREER_LESSONS[selectedTrack.id] || LESSONS[selectedTrack.id] || []} completed={state.completed} xp={state.xp || 0} onOpen={openLesson} onBack={() => setScreen("home")} />;
+    return <LearningPath
+      track={selectedTrack}
+      lessons={CAREER_LESSONS[selectedTrack.id] || LESSONS[selectedTrack.id] || []}
+      completed={state.completed}
+      xp={state.xp || 0}
+      onOpen={openLesson}
+      onBack={() => setScreen("home")}
+      ageGroup={state.ageGroup}
+      dailyLessonsRemaining={dailyLessonsRemaining}
+    />;
+  }
+
+  if (screen === "dailyLimit") {
+    return <DailyLimitScreen
+      completedCount={dailyUsageCount}
+      limit={FREE_DAILY_LESSON_LIMIT}
+      onBackToCourse={() => setScreen("path")}
+      onHome={() => setScreen("home")}
+    />;
   }
 
   if (screen === "lessonComplete" && selectedTrack && lesson) {
@@ -496,6 +589,9 @@ export default function App() {
               <Stat value={String(completedCount)} label="LESSONS" />
               <Stat value={String(state.streak?.longestStreak || 0)} label="BEST STREAK" />
             </View>
+            <Text style={{ color: GREEN, fontSize: 9, fontWeight: "900", letterSpacing: 0.8, marginTop: 11 }}>
+              {dailyLessonsRemaining} OF 5 FREE LESSONS LEFT TODAY
+            </Text>
             <StreakCalendar activityDates={state.streak?.activityDates || []} />
             <View style={styles.progressHeader}><Text style={styles.progressLabel}>OVERALL PROGRESS</Text><Text style={styles.progressValue}>{progress}%</Text></View>
             <View style={styles.progressTrack}><View style={[styles.progressFill, { width: progress + "%" }]} /></View>
