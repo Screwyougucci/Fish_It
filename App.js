@@ -291,14 +291,15 @@ export default function App() {
     if (!lesson || !summary) return;
     setMasterySummary(summary);
 
-    // A failed attempt is practice, not a completed lesson, and does not use a daily slot.
-    if (!summary.passed) {
+    const alreadyCompleted = Boolean(state.completed?.[lesson.id]);
+
+    // A failed first completion is practice, not a completed lesson, and uses no daily slot.
+    if (!summary.passed && !alreadyCompleted) {
       setCompletionXp(0);
       setScreen("lessonComplete");
       return;
     }
 
-    const alreadyCompleted = Boolean(state.completed?.[lesson.id]);
     if (!alreadyCompleted) {
       try {
         if (authSession?.user?.id) {
@@ -556,6 +557,7 @@ export default function App() {
         lessonTitle={lesson.title}
         xp={completionXp}
         masterySummary={masterySummary}
+        alreadyCompleted={Boolean(state.completed?.[lesson.id])}
         onRetry={() => setScreen("lesson")}
         onContinue={() => setScreen("path")}
       />
