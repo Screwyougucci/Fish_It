@@ -6,7 +6,7 @@ import { SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity
 const GREEN = "#A7FF35";
 const MUTED = "#91A18D";
 
-export default function LearningPath({ track, lessons, completed, xp, onOpen, onBack, BottomNav, ageGroup, dailyLessonsRemaining = 5 }) {
+export default function LearningPath({ track, lessons, completed, xp, onOpen, onBack, BottomNav, ageGroup, dailyLessonsRemaining = 5, proActive = false }) {
   const count = lessons.filter((lesson) => completed?.[lesson.id]).length;
   return (
     <SafeAreaView style={styles.safe}>
@@ -20,7 +20,7 @@ export default function LearningPath({ track, lessons, completed, xp, onOpen, on
         <Text style={styles.eyebrow}>YOUR LEARNING ADVENTURE</Text>
         <Text style={styles.heading}>{track.name}</Text>
         <Text style={styles.description}>{track.description}</Text>
-        <Text style={styles.dailyAllowance}>{dailyLessonsRemaining} OF 5 FREE LESSONS LEFT TODAY</Text>
+        <Text style={styles.dailyAllowance}>{proActive ? "PRO ACTIVE · UNLIMITED LESSONS · NO ADS" : dailyLessonsRemaining + " OF 5 FREE LESSONS LEFT TODAY"}</Text>
         <View style={styles.unit}><Text style={styles.eyebrow}>UNIT 1 • THE BASICS</Text><Text style={styles.muted}>{count}/{lessons.length} COMPLETE</Text></View>
         {lessons.map((lesson, index) => {
           const done = Boolean(completed?.[lesson.id]);
@@ -37,7 +37,7 @@ export default function LearningPath({ track, lessons, completed, xp, onOpen, on
             </View>
           );
         })}
-        {ageGroup === "adult" && ADULT_ADS_ENABLED ? <View style={styles.adSlot}><Text style={styles.adLabel}>ADVERTISEMENT</Text><AdBanner ageGroup={ageGroup} /></View> : null}
+        {ageGroup === "adult" && ADULT_ADS_ENABLED && !proActive ? <View style={styles.adSlot}><Text style={styles.adLabel}>ADVERTISEMENT</Text><AdBanner ageGroup={ageGroup} isPro={proActive} /></View> : null}
       </ScrollView>
       {BottomNav ? <BottomNav screen="path" /> : null}
     </SafeAreaView>
