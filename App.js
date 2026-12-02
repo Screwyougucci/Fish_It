@@ -248,9 +248,11 @@ export default function App() {
   const totalLessons = allLessonLists.reduce((sum, list) => sum + list.length, 0);
   const progress = Math.round((completedCount / Math.max(totalLessons, 1)) * 100);
   const isSignedIn = Boolean(authSession?.user);
-  const localDailyUsage = getDailyLessonUsage(state.dailyUsage, utcDateKey());
+  const todayUtc = utcDateKey();
+  const localDailyUsage = getDailyLessonUsage(state.dailyUsage, todayUtc);
+  const signedInUsageIsCurrent = state.dailyUsage?.date === todayUtc;
   const dailyUsageCount = isSignedIn
-    ? Math.max(0, Number(state.dailyUsage?.completedCount || 0))
+    ? (signedInUsageIsCurrent ? Math.max(0, Number(state.dailyUsage?.completedCount || 0)) : 0)
     : localDailyUsage.completedCount;
   const isPro = subscriptionState.isPro === true;
   const dailyLessonsRemaining = isPro ? null : Math.max(0, FREE_DAILY_LESSON_LIMIT - dailyUsageCount);
