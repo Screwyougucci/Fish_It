@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   SafeAreaView, ScrollView, StatusBar, StyleSheet, Text,
   TextInput, TouchableOpacity, View
@@ -34,9 +35,15 @@ export default function QuizLesson({
   const [result, setResult] = useState(null);
   const [hintOpen, setHintOpen] = useState(false);
   const [practiceOpen, setPracticeOpen] = useState(false);
+  const [loadedProgressKey, setLoadedProgressKey] = useState(null);
+  const [resumedSession, setResumedSession] = useState(false);
+  const progressKey = "fish-it-quiz-progress-v1:" + (lesson?.id || "unknown");
   const question = questions[questionIndex];
 
   useEffect(() => {
+    let active = true;
+    setLoadedProgressKey(null);
+    setResumedSession(false);
     setQuestionIndex(0);
     setFirstTryCorrect(0);
     setQuestionAttempts(0);
@@ -45,7 +52,59 @@ export default function QuizLesson({
     setResult(null);
     setHintOpen(false);
     setPracticeOpen(false);
-  }, [lesson?.id]);
+
+    AsyncStorage.getItem(progressKey).then((saved) => {
+      if (!active || !saved) return;
+      const parsed = JSON.parse(saved);
+      if (parsed?.lessonId !== lesson?.id || parsed?.totalQuestions !== questions.length) return;
+
+      const savedIndex = Math.min(questions.length - 1, Math.max(0, Math.floor(Number(parsed.questionIndex) || 0)));
+      const activeQuestion = questions[savedIndex];
+      const savedAnswer = Number.isInteger(parsed.selectedAnswer) &&
+        parsed.selectedAnswer >= 0 && parsed.selectedAnswer < (activeQuestion?.options?.length || 0)
+        ? parsed.selectedAnswer
+        : null;
+      const savedResult = parsed.result && typeof parsed.result.ok === "boolean" &&
+        typeof parsed.result.message === "string"
+        ? parsed.result
+        : null;
+
+      setQuestionIndex(savedIndex);
+      setFirstTryCorrect(Math.min(questions.length, Math.max(0, Math.floor(Number(parsed.firstTryCorrect) || 0))));
+      setQuestionAttempts(Math.min(10, Math.max(0, Math.floor(Number(parsed.questionAttempts) || 0))));
+      setMissedQuestionIds(Array.isArray(parsed.missedQuestionIds)
+        ? parsed.missedQuestionIds.filter((id) => questions.some((item) => item.id === id))
+        : []);
+      setSelectedAnswer(savedAnswer);
+      setResult(savedResult);
+      setResumedSession(true);
+    }).catch(() => {
+      // A corrupt local quiz snapshot should not block the lesson.
+    }).finally(() => {
+      if (active) setLoadedProgressKey(progressKey);
+    });
+
+    return () => { active = false; };
+  }, [progressKey]);
+
+  useEffect(() => {
+    if (loadedProgressKey !== progressKey || !questions.length) return;
+    const snapshot = {
+      lessonId: lesson?.id,
+      totalQuestions: questions.length,
+      questionIndex,
+      firstTryCorrect,
+      questionAttempts,
+      missedQuestionIds,
+      selectedAnswer,
+      result
+    };
+    AsyncStorage.setItem(progressKey, JSON.stringify(snapshot)).catch(() => {});
+  }, [
+    loadedProgressKey, progressKey, lesson?.id, questions.length,
+    questionIndex, firstTryCorrect, questionAttempts, missedQuestionIds,
+    selectedAnswer, result
+  ]);
 
   const submitAnswer = () => {
     const nextResult = evaluateLessonQuizAnswer(question, selectedAnswer);
@@ -72,7 +131,11 @@ export default function QuizLesson({
       const missedQuestions = questions
         .filter((item) => missedQuestionIds.includes(item.id))
         .map((item) => ({ id: item.id, question: item.question, explanation: item.explanation, hint: item.hint }));
-      onComplete({ ...summary, missedQuestions });
+      Promise.resolve(onComplete({ ...summary, missedQuestions }))
+        .then((accepted) => {
+          if (accepted !== false) AsyncStorage.removeItem(progressKey).catch(() => {});
+        })
+        .catch(() => {});
       return;
     }
     setQuestionIndex((current) => current + 1);
@@ -99,6 +162,7 @@ export default function QuizLesson({
         <Text style={styles.step}>{lesson.stage || lesson.level || "GUIDED PRACTICE"}</Text>
         <Text style={styles.heading}>{lesson.title}</Text>
         <Text style={styles.subheading}>Take your time. Earn mastery by answering at least 6 of 8 questions correctly on your first try. You can retry questions to learn, but retries do not inflate your score.</Text>
+        {resumedSession ? <Text style={styles.resumedNote}>↻ YOUR PREVIOUS QUIZ SESSION WAS RESTORED</Text> : null}
 
         <View style={styles.keyIdeaCard}>
           <Text style={styles.cardLabel}>KEY IDEA — READ BEFORE THE QUIZ</Text>
@@ -227,6 +291,7 @@ const styles = StyleSheet.create({
   progressTrack: { height: 5, backgroundColor: "#202B1C", borderRadius: 5, overflow: "hidden", marginTop: 11 },
   progressFill: { height: 5, backgroundColor: GREEN, borderRadius: 5 },
   step: { color: "#FFD27A", fontSize: 9, fontWeight: "900", letterSpacing: 1.2, marginTop: 27 },
+  resumedNote: { color: GREEN, fontSize: 9, fontWeight: "900", letterSpacing: 0.6, marginTop: 9 },
   heading: { color: "#F4F8F0", fontSize: 27, lineHeight: 33, fontWeight: "900", marginTop: 8 },
   subheading: { color: MUTED, fontSize: 12, lineHeight: 18, marginTop: 7 },
   quizCard: { backgroundColor: "#0B1209", borderWidth: 1, borderColor: "#38552A", borderRadius: 18, padding: 16, marginTop: 21 },
