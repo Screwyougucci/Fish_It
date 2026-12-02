@@ -33,20 +33,20 @@ export function canRequestAdsForAgeGroup(ageGroup, isPro = false) {
   return canShowAdultBanner(ageGroup, ADULT_ADS_ENABLED, isPro);
 }
 
-export async function initializeAdsAfterConsent(ageGroup, isPro = false) {
+export async function initializeAdsAfterConsent(ageGroup, isPro = false, placement = "home_banner") {
   if (!canRequestAdsForAgeGroup(ageGroup, isPro)) return false;
-  recordAdDiagnostic({ placement: "home_banner", format: "banner", outcome: "request_started" });
+  recordAdDiagnostic({ placement, format: "banner", outcome: "request_started" });
 
   if (!adsInitialization) {
     adsInitialization = (async () => {
       await AdsConsent.gatherConsent();
       const consent = await AdsConsent.getConsentInfo();
       if (!consent.canRequestAds) {
-        recordAdDiagnostic({ placement: "home_banner", format: "banner", outcome: "consent_denied" });
+        recordAdDiagnostic({ placement, format: "banner", outcome: "consent_denied" });
         adsInitialization = null;
         return false;
       }
-      recordAdDiagnostic({ placement: "home_banner", format: "banner", outcome: "consent_ready" });
+      recordAdDiagnostic({ placement, format: "banner", outcome: "consent_ready" });
 
       await mobileAds().setRequestConfiguration({
         maxAdContentRating: MaxAdContentRating.G,
