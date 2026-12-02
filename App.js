@@ -300,7 +300,12 @@ export default function App() {
     const previous = trackLessons[index - 1];
     if (!nextLesson || (previous && !state.completed?.[previous.id])) return;
 
-    // Replays are always free. Only a new lesson completion uses a daily slot.
+    if (subscriptionState.loading) {
+      Alert.alert("Checking your plan", "Fish_It is checking whether Pro is active. Try opening this lesson again in a moment.");
+      return;
+    }
+
+    // Replays are always free. Pro learners bypass the free-plan completion allowance.
     if (!state.completed?.[nextLesson.id] && !isPro) {
       if (authSession?.user?.id) {
         setBusy(true);
