@@ -94,6 +94,7 @@ export default function App() {
   const [lessonIndex, setLessonIndex] = useState(0);
   const [code, setCode] = useState("");
   const [completionXp, setCompletionXp] = useState(10);
+  const [masterySummary, setMasterySummary] = useState(null);
   const [codeResult, setCodeResult] = useState(null);
   const [state, setState] = useState({
     completed: {}, streak: EMPTY_STREAK, xp: 0, guest: true, username: "Guest learner", projects: [], ageGroup: null, dailyUsage: null
@@ -286,10 +287,18 @@ export default function App() {
     });
   };
 
-  const finishQuizLesson = async () => {
-    if (!lesson) return;
-    const alreadyCompleted = Boolean(state.completed?.[lesson.id]);
+  const finishQuizLesson = async (summary) => {
+    if (!lesson || !summary) return;
+    setMasterySummary(summary);
 
+    // A failed attempt is practice, not a completed lesson, and does not use a daily slot.
+    if (!summary.passed) {
+      setCompletionXp(0);
+      setScreen("lessonComplete");
+      return;
+    }
+
+    const alreadyCompleted = Boolean(state.completed?.[lesson.id]);
     if (!alreadyCompleted) {
       try {
         if (authSession?.user?.id) {
@@ -546,6 +555,8 @@ export default function App() {
         trackName={selectedTrack.name}
         lessonTitle={lesson.title}
         xp={completionXp}
+        masterySummary={masterySummary}
+        onRetry={() => setScreen("lesson")}
         onContinue={() => setScreen("path")}
       />
     );
