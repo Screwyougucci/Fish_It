@@ -41,6 +41,18 @@ export default function LessonComplete({
           </View>
         )}
 
+        {Array.isArray(masterySummary?.missedQuestions) && masterySummary.missedQuestions.length > 0 ? (
+          <View style={styles.reviewList}>
+            <Text style={styles.reviewHeading}>REVIEW THESE CONCEPTS</Text>
+            {masterySummary.missedQuestions.map((item) => (
+              <View key={item.id} style={styles.reviewItem}>
+                <Text style={styles.reviewQuestion}>{item.question}</Text>
+                <Text style={styles.reviewExplanation}>{item.explanation}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+
         {canContinue ? (
           <View style={styles.xpCard}>
             <Text style={styles.xpValue}>{xp > 0 ? "+" : ""}{xp} XP</Text>
@@ -86,6 +98,11 @@ const styles = StyleSheet.create({
   lesson: { color: "#E7EEE2", fontSize: 16, fontWeight: "800", textAlign: "center", marginTop: 12 },
   track: { color: MUTED, fontSize: 11, marginTop: 5 },
   scoreCard: { width: "100%", backgroundColor: "#0B1209", borderWidth: 1, borderColor: "#38552A", borderRadius: 16, padding: 18, alignItems: "center", marginTop: 24 },
+  reviewList: { width: "100%", marginTop: 14, maxHeight: 210, backgroundColor: "#0B1209", borderWidth: 1, borderColor: "#38432E", borderRadius: 12, padding: 12 },
+  reviewHeading: { color: "#FFD27A", fontSize: 8, fontWeight: "900", letterSpacing: 1.1, marginBottom: 8 },
+  reviewItem: { borderTopWidth: 1, borderTopColor: "#263321", paddingTop: 8, marginTop: 6 },
+  reviewQuestion: { color: "#E7EEE2", fontSize: 10, fontWeight: "800", lineHeight: 15 },
+  reviewExplanation: { color: MUTED, fontSize: 9, lineHeight: 14, marginTop: 4 },
   scoreValue: { color: GREEN, fontSize: 34, fontWeight: "900" },
   scoreLabel: { color: MUTED, fontSize: 8, fontWeight: "900", letterSpacing: 1.3, marginTop: 5 },
   scoreDetail: { color: "#D0DBCA", fontSize: 10, lineHeight: 16, textAlign: "center", marginTop: 8 },
