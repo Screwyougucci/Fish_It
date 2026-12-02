@@ -166,6 +166,44 @@ export function getLessonQuizQuestions(quiz, lesson = {}) {
   return [...normalized, ...application].slice(0, REQUIRED_QUESTIONS);
 }
 
+
+export function shuffleLessonQuestions(questions, random = Math.random) {
+  const shuffled = (Array.isArray(questions) ? questions : []).map((question) => {
+    const optionIndexes = (question.options || []).map((_, index) => index);
+    for (let index = optionIndexes.length - 1; index > 0; index -= 1) {
+      const sample = Math.min(0.999999999, Math.max(0, Number(random()) || 0));
+      const swapIndex = Math.floor(sample * (index + 1));
+      [optionIndexes[index], optionIndexes[swapIndex]] = [optionIndexes[swapIndex], optionIndexes[index]];
+    }
+    return {
+      ...question,
+      options: optionIndexes.map((optionIndex) => question.options[optionIndex]),
+      answer: optionIndexes.indexOf(question.answer)
+    };
+  });
+
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const sample = Math.min(0.999999999, Math.max(0, Number(random()) || 0));
+    const swapIndex = Math.floor(sample * (index + 1));
+    [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
+  }
+  return shuffled;
+}
+
+export function gradeLessonQuiz(firstTryCorrect, totalQuestions, passingPercentage = 75) {
+  const total = Math.max(0, Math.floor(Number(totalQuestions) || 0));
+  const correct = Math.min(total, Math.max(0, Math.floor(Number(firstTryCorrect) || 0)));
+  const percentage = total === 0 ? 0 : Math.round((correct / total) * 100);
+  const threshold = Math.min(100, Math.max(1, Math.floor(Number(passingPercentage) || 75)));
+  return {
+    correctFirstTry: correct,
+    totalQuestions: total,
+    percentage,
+    passingPercentage: threshold,
+    passed: total > 0 && percentage >= threshold
+  };
+}
+
 export function evaluateLessonQuizAnswer(question, selectedIndex) {
   if (!question || !Number.isInteger(selectedIndex) ||
       selectedIndex < 0 || selectedIndex >= (question.options || []).length) {
