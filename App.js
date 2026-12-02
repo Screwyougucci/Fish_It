@@ -28,6 +28,7 @@ import { loadCloudProgress, saveCloudProgress, loadDailyLessonUsage, recordDaily
 import AdBanner from "./src/components/AdBanner";
 import { ADULT_ADS_ENABLED, showLessonInterstitialAfterCompletion } from "./src/services/ads";
 import { configureSubscriptions, addSubscriptionListener, getProMonthlyPrice, purchaseProMonthly, restoreProPurchases } from "./src/services/subscriptions";
+import { canUseProCheckout } from "./src/engine/subscriptionPolicy";
 import { createProjectId, normalizeTechStack, validateProject, visibleProjectsForUser } from "./src/engine/projects";
 import { loadUserProjects, saveUserProjects, deleteUserProject } from "./src/services/projects";
 
@@ -158,17 +159,29 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (!loaded) return;
+    if (!canUseProCheckout(state.ageGroup)) {
+      setSubscriptionState({
+        configured: false,
+        isPro: false,
+        loading: false,
+        priceString: null,
+        error: "Pro purchases are only available through an adult profile. Ask a parent or guardian to manage purchases."
+      });
+      return;
+    }
+
     let active = true;
     const removeListener = addSubscriptionListener((customerInfo) => {
       if (active) setSubscriptionState((current) => ({ ...current, isPro: Boolean(customerInfo?.entitlements?.active?.fishit_pro) }));
     });
-    configureSubscriptions(authSession?.user?.id || null).then((result) => {
-      if (active) setSubscriptionState((current) => ({ ...current, ...result, loading: false, error: "" }));
+    configureSubscriptions(authSession?.user?.id || null, state.ageGroup).then((result) => {
+      if (active) setSubscriptionState((current) => ({ ...current, ...result, loading: false, error: result.adultProfileRequired ? "An adult profile is required for store purchases." : "" }));
     }).catch((error) => {
       if (active) setSubscriptionState((current) => ({ ...current, loading: false, error: error.message }));
     });
     return () => { active = false; removeListener(); };
-  }, [authSession?.user?.id]);
+  }, [authSession?.user?.id, state.ageGroup, loaded]);
 
   useEffect(() => {
     const userId = authSession?.user?.id;
