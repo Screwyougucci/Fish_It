@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { evaluateLessonQuizAnswer, getLessonQuizQuestions, REQUIRED_QUESTIONS } from "./lessonQuiz.js";
+import { evaluateLessonQuizAnswer, getLessonQuizQuestions, gradeLessonQuiz, shuffleLessonQuestions, REQUIRED_QUESTIONS } from "./lessonQuiz.js";
 import { QUIZ_BANKS } from "../lessons/quizBanks.js";
 import { LESSONS } from "../lessons/lessons.js";
 import { EXTRA_LESSONS } from "../lessons/extraLessons.js";
@@ -104,4 +104,31 @@ test("every language, career, and advanced lesson has an eight-question mastery 
     }
   }
   assert.ok(checked >= 75, "Expected the full lesson catalog to be checked");
+});
+
+test("shuffles question order and answer options while preserving correctness", () => {
+  const source = [
+    { id: "first", question: "One?", options: ["a", "b", "c", "d"], answer: 1 },
+    { id: "second", question: "Two?", options: ["w", "x", "y", "z"], answer: 3 }
+  ];
+  const shuffled = shuffleLessonQuestions(source, () => 0.99);
+  assert.deepEqual(shuffled.map((item) => item.id), ["first", "second"]);
+  assert.notDeepEqual(shuffled[0].options, source[0].options);
+  assert.equal(shuffled[0].options[shuffled[0].answer], "b");
+  assert.equal(shuffled[1].options[shuffled[1].answer], "z");
+  assert.deepEqual(source[0].options, ["a", "b", "c", "d"]);
+});
+
+test("grades mastery from first-attempt answers, not XP", () => {
+  assert.deepEqual(gradeLessonQuiz(6, 8), {
+    correctFirstTry: 6,
+    totalQuestions: 8,
+    percentage: 75,
+    passingPercentage: 75,
+    passed: true
+  });
+  assert.equal(gradeLessonQuiz(5, 8).passed, false);
+  assert.equal(gradeLessonQuiz(8, 8).percentage, 100);
+  assert.equal(gradeLessonQuiz(0, 0).passed, false);
+  assert.equal(gradeLessonQuiz(99, 8).correctFirstTry, 8);
 });
