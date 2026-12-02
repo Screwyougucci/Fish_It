@@ -70,6 +70,11 @@ export async function getProMonthlyPackage() {
   return monthly;
 }
 
+export async function getProMonthlyPrice() {
+  const monthly = await getProMonthlyPackage();
+  return monthly.product?.priceString || null;
+}
+
 export async function purchaseProMonthly() {
   const monthly = await getProMonthlyPackage();
   const result = await Purchases.purchasePackage(monthly);
