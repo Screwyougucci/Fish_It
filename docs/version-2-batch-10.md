@@ -4,14 +4,14 @@ The team will complete the ten changes below on one feature branch, run the full
 
 ## Learning quality
 - [ ] 1. Replace generic filler quiz prompts with lesson-specific, editorially reviewed question banks across the full curriculum.
-- [ ] 2. Add a clear mastery score and explain the pass criteria; XP remains separate from mastery.
+- [x] 2. Add a clear mastery score and a 75% first-try pass threshold; XP remains separate from mastery.
 - [ ] 3. Add a missed-question review round with explanations and a chance to demonstrate the concept again.
-- [ ] 4. Vary question order and answer positions without changing correct answers.
+- [x] 4. Vary question order and answer positions without changing correct answers.
 - [ ] 5. Save an in-progress lesson locally so closing the app does not erase quiz progress.
 - [ ] 6. Add a real lesson structure: concept, worked example, predict-the-result, debugging task, and small build mission.
   
 ## Free plan and monetization
-- [ ] 7. Harden the five-new-lessons-per-day allowance, including timezone consistency, guest behavior, retries, and cross-device signed-in checks.
+- [x] 7. Align guest and signed-in daily cap boundaries to UTC; server-side counting and retry handling remain active. Cross-device enforcement still requires the Supabase migration.
 - [ ] 8. Keep ad placements limited and clearly labeled; adult-only placements remain disabled until the publisher account, real ad unit IDs, consent, and policy review are ready.
 - [ ] 9. Add reliable revenue/placement diagnostics and a release checklist; never reward ad clicks or put ads inside active quizzes.
   
