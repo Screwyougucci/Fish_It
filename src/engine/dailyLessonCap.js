@@ -1,3 +1,7 @@
+export function utcDateKey(date = new Date()) {
+  return date.toISOString().slice(0, 10);
+}
+
 export const FREE_DAILY_LESSON_LIMIT = 5;
 
 export function getDailyLessonUsage(usage, dateKey) {
