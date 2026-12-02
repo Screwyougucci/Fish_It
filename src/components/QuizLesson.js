@@ -89,6 +89,11 @@ export default function QuizLesson({
 
   useEffect(() => {
     if (loadedProgressKey !== progressKey || !questions.length) return;
+    const hasProgress = questionIndex > 0 || firstTryCorrect > 0 || questionAttempts > 0 || selectedAnswer !== null || result !== null;
+    if (!hasProgress) {
+      AsyncStorage.removeItem(progressKey).catch(() => {});
+      return;
+    }
     const snapshot = {
       lessonId: lesson?.id,
       totalQuestions: questions.length,
