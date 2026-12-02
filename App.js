@@ -297,7 +297,7 @@ export default function App() {
     if (!summary.passed && !alreadyCompleted) {
       setCompletionXp(0);
       setScreen("lessonComplete");
-      return;
+      return true;
     }
 
     if (!alreadyCompleted) {
@@ -310,25 +310,26 @@ export default function App() {
           }));
           if (!usage.allowed) {
             setScreen("dailyLimit");
-            return;
+            return false;
           }
         } else {
           const decision = canCompleteFreeLesson(state.dailyUsage, lesson.id, utcDateKey());
           setState((current) => ({ ...current, dailyUsage: decision.usage }));
           if (!decision.allowed) {
             setScreen("dailyLimit");
-            return;
+            return false;
           }
         }
       } catch (error) {
         Alert.alert("Could not save lesson", "Fish_It could not verify the daily free lesson allowance. Your lesson has not been unlocked. Please try again. " + error.message);
-        return;
+        return false;
       }
     }
 
     setCompletionXp(alreadyCompleted ? 0 : 10);
     completeLesson();
     setScreen("lessonComplete");
+    return true;
   };
 
   const runCode = async () => {
