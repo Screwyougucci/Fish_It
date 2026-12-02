@@ -17,7 +17,7 @@ import DailyLimitScreen from "./src/components/DailyLimitScreen";
 import StreakCalendar from "./src/components/StreakCalendar";
 import { checkCodeLesson } from "./src/engine/checker";
 import { localDateKey, recordLearningDay } from "./src/engine/streaks";
-import { FREE_DAILY_LESSON_LIMIT, canCompleteFreeLesson, getDailyLessonUsage } from "./src/engine/dailyLessonCap";
+import { FREE_DAILY_LESSON_LIMIT, canCompleteFreeLesson, getDailyLessonUsage, utcDateKey } from "./src/engine/dailyLessonCap";
 import { QUIZ_BANKS } from "./src/lessons/quizBanks";
 import { canModerate } from "./src/engine/moderation";
 import { isSupabaseConfigured, supabase } from "./src/services/supabase";
@@ -218,7 +218,7 @@ export default function App() {
   const totalLessons = allLessonLists.reduce((sum, list) => sum + list.length, 0);
   const progress = Math.round((completedCount / Math.max(totalLessons, 1)) * 100);
   const isSignedIn = Boolean(authSession?.user);
-  const localDailyUsage = getDailyLessonUsage(state.dailyUsage, localDateKey());
+  const localDailyUsage = getDailyLessonUsage(state.dailyUsage, utcDateKey());
   const dailyUsageCount = isSignedIn
     ? Math.max(0, Number(state.dailyUsage?.completedCount || 0))
     : localDailyUsage.completedCount;
@@ -303,7 +303,7 @@ export default function App() {
             return;
           }
         } else {
-          const decision = canCompleteFreeLesson(state.dailyUsage, lesson.id, localDateKey());
+          const decision = canCompleteFreeLesson(state.dailyUsage, lesson.id, utcDateKey());
           setState((current) => ({ ...current, dailyUsage: decision.usage }));
           if (!decision.allowed) {
             setScreen("dailyLimit");
