@@ -51,7 +51,6 @@ export async function configureSubscriptions(appUserId = null) {
 }
 
 export function addSubscriptionListener(listener) {
-  if (!configured) return () => {};
   Purchases.addCustomerInfoUpdateListener(listener);
   return () => Purchases.removeCustomerInfoUpdateListener(listener);
 }
