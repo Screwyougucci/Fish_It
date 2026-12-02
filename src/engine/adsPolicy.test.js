@@ -28,11 +28,10 @@ test("adult ads remain disabled until explicitly enabled and are disabled for Pr
   assert.equal(canShowAdultInterstitial("adult", true, true), false);
 });
 
-test("full-screen interstitial is spaced at a natural transition every two successful lessons", () => {
-  assert.equal(LESSONS_PER_INTERSTITIAL, 2);
-  assert.equal(shouldShowInterstitialAfterCompletion(0), false);
+test("adult interstitials are eligible once per successful lesson completion", () => {
+  assert.equal(LESSONS_PER_INTERSTITIAL, 1);
+  assert.equal(shouldShowInterstitialAfterCompletion(0), true);
   assert.equal(shouldShowInterstitialAfterCompletion(1), true);
-  assert.equal(shouldShowInterstitialAfterCompletion(2), true);
-  assert.equal(shouldShowInterstitialAfterCompletion(0, 3), false);
-  assert.equal(shouldShowInterstitialAfterCompletion(2, 3), true);
+  assert.equal(shouldShowInterstitialAfterCompletion(0, 2), false);
+  assert.equal(shouldShowInterstitialAfterCompletion(1, 2), true);
 });
