@@ -52,11 +52,12 @@ export default function ProScreen({
             <Text style={styles.statusTitle}>PRO IS ACTIVE</Text>
             <Text style={styles.statusCopy}>Your subscription is verified by the app store. Fish_It ads and the free daily lesson cap are disabled for this account.</Text>
           </View>
+        ) : needsGuardian ? (
+          <Text style={styles.guardianNote}>
+            Purchases are not offered from under-18 or undisclosed-age learner profiles. Ask a parent or guardian to review purchases and use their own adult store account and payment settings. This age choice is self-selected, not verified.
+          </Text>
         ) : (
           <>
-            {needsGuardian ? (
-              <Text style={styles.guardianNote}>A parent or guardian must review and approve any purchase. Google Play's family purchase approval settings still apply to this store purchase.</Text>
-            ) : null}
             <TouchableOpacity
               accessibilityRole="button"
               onPress={onPurchase}
@@ -72,7 +73,7 @@ export default function ProScreen({
         )}
 
         {!isConfigured ? (
-          <Text style={styles.setupNote}>Store checkout is not connected yet. The publisher must create the Fish_It Pro monthly product, configure the RevenueCat entitlement, and add the public SDK keys before purchases can be made.</Text>
+          <Text style={styles.setupNote}>Store checkout is not connected yet. The publisher must create the Fish_It Pro monthly product, configure the RevenueCat entitlement, and add the public SDK keys before adult-profile purchases can be made.</Text>
         ) : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
         <Text style={styles.legal}>Renews monthly until cancelled. The store displays the final price and renewal terms before purchase. Manage or cancel through your Google Play or Apple account settings.</Text>
