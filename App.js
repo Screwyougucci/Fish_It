@@ -264,7 +264,7 @@ export default function App() {
 
   const openPro = async () => {
     setScreen("pro");
-    if (!subscriptionState.configured) return;
+    if (!canUseProCheckout(state.ageGroup) || !subscriptionState.configured) return;
     try {
       const priceString = await getProMonthlyPrice();
       setSubscriptionState((current) => ({ ...current, priceString, error: "" }));
@@ -274,6 +274,10 @@ export default function App() {
   };
 
   const buyPro = async () => {
+    if (!canUseProCheckout(state.ageGroup)) {
+      setSubscriptionState((current) => ({ ...current, error: "Ask a parent or guardian to manage purchases using their own adult store account." }));
+      return;
+    }
     setBusy(true);
     setSubscriptionState((current) => ({ ...current, error: "" }));
     try {
@@ -288,6 +292,10 @@ export default function App() {
   };
 
   const restorePro = async () => {
+    if (!canUseProCheckout(state.ageGroup)) {
+      setSubscriptionState((current) => ({ ...current, error: "Ask a parent or guardian to manage purchases using their own adult store account." }));
+      return;
+    }
     setBusy(true);
     setSubscriptionState((current) => ({ ...current, error: "" }));
     try {
