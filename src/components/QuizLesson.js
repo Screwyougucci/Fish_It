@@ -8,6 +8,7 @@ import { evaluateLessonQuizAnswer, getLessonQuizQuestions, gradeLessonQuiz, shuf
 
 const GREEN = "#A7FF35";
 const MUTED = "#91A18D";
+const PHASES = ["concept", "example", "quiz", "mission"];
 
 function ActionButton({ title, onPress, disabled = false, secondary = false }) {
   return (
@@ -26,15 +27,20 @@ export default function QuizLesson({
   track, lesson, lessonIndex, totalLessons, xp, onComplete,
   code, onChangeCode, codeResult, onRunCode, onCreateProject, alreadyCompleted
 }) {
-  const questions = useMemo(() => shuffleLessonQuestions(getLessonQuizQuestions(lesson?.quiz, lesson)), [lesson?.id]);
+  const questions = useMemo(
+    () => shuffleLessonQuestions(getLessonQuizQuestions(lesson?.quiz, lesson)),
+    [lesson?.id]
+  );
+
+  const [phase, setPhase] = useState("concept");
   const [questionIndex, setQuestionIndex] = useState(0);
   const [firstTryCorrect, setFirstTryCorrect] = useState(0);
   const [questionAttempts, setQuestionAttempts] = useState(0);
   const [missedQuestionIds, setMissedQuestionIds] = useState([]);
   const [selectedAnswer, setSelectedAnswer] = useState(null);
   const [result, setResult] = useState(null);
+  const [masterySummary, setMasterySummary] = useState(null);
   const [hintOpen, setHintOpen] = useState(false);
-  const [practiceOpen, setPracticeOpen] = useState(false);
   const [loadedProgressKey, setLoadedProgressKey] = useState(null);
   const [resumedSession, setResumedSession] = useState(false);
   const progressKey = "fish-it-quiz-progress-v1:" + (lesson?.id || "unknown");
@@ -44,14 +50,15 @@ export default function QuizLesson({
     let active = true;
     setLoadedProgressKey(null);
     setResumedSession(false);
+    setPhase("concept");
     setQuestionIndex(0);
     setFirstTryCorrect(0);
     setQuestionAttempts(0);
     setMissedQuestionIds([]);
     setSelectedAnswer(null);
     setResult(null);
+    setMasterySummary(null);
     setHintOpen(false);
-    setPracticeOpen(false);
 
     AsyncStorage.getItem(progressKey).then((saved) => {
       if (!active || !saved) return;
@@ -68,7 +75,12 @@ export default function QuizLesson({
         typeof parsed.result.message === "string"
         ? parsed.result
         : null;
+      const savedPhase = PHASES.includes(parsed.phase) ? parsed.phase : "concept";
+      const savedSummary = parsed.masterySummary && typeof parsed.masterySummary.passed === "boolean"
+        ? parsed.masterySummary
+        : null;
 
+      setPhase(savedPhase);
       setQuestionIndex(savedIndex);
       setFirstTryCorrect(Math.min(questions.length, Math.max(0, Math.floor(Number(parsed.firstTryCorrect) || 0))));
       setQuestionAttempts(Math.min(10, Math.max(0, Math.floor(Number(parsed.questionAttempts) || 0))));
@@ -77,6 +89,7 @@ export default function QuizLesson({
         : []);
       setSelectedAnswer(savedAnswer);
       setResult(savedResult);
+      setMasterySummary(savedSummary);
       setResumedSession(true);
     }).catch(() => {
       // A corrupt local quiz snapshot should not block the lesson.
@@ -89,26 +102,31 @@ export default function QuizLesson({
 
   useEffect(() => {
     if (loadedProgressKey !== progressKey || !questions.length) return;
-    const hasProgress = questionIndex > 0 || firstTryCorrect > 0 || questionAttempts > 0 || selectedAnswer !== null || result !== null;
+    const hasProgress = phase !== "concept" || questionIndex > 0 || firstTryCorrect > 0 ||
+      questionAttempts > 0 || selectedAnswer !== null || result !== null || masterySummary !== null;
+
     if (!hasProgress) {
       AsyncStorage.removeItem(progressKey).catch(() => {});
       return;
     }
+
     const snapshot = {
       lessonId: lesson?.id,
       totalQuestions: questions.length,
+      phase,
       questionIndex,
       firstTryCorrect,
       questionAttempts,
       missedQuestionIds,
       selectedAnswer,
-      result
+      result,
+      masterySummary
     };
     AsyncStorage.setItem(progressKey, JSON.stringify(snapshot)).catch(() => {});
   }, [
-    loadedProgressKey, progressKey, lesson?.id, questions.length,
+    loadedProgressKey, progressKey, lesson?.id, questions.length, phase,
     questionIndex, firstTryCorrect, questionAttempts, missedQuestionIds,
-    selectedAnswer, result
+    selectedAnswer, result, masterySummary
   ]);
 
   const submitAnswer = () => {
@@ -130,19 +148,37 @@ export default function QuizLesson({
     setResult(null);
   };
 
+  const completeLesson = (summary) => {
+    Promise.resolve(onComplete(summary))
+      .then((accepted) => {
+        if (accepted !== false) AsyncStorage.removeItem(progressKey).catch(() => {});
+      })
+      .catch(() => {});
+  };
+
   const advanceQuestion = () => {
     if (questionIndex + 1 >= questions.length) {
       const summary = gradeLessonQuiz(firstTryCorrect, questions.length);
       const missedQuestions = questions
         .filter((item) => missedQuestionIds.includes(item.id))
-        .map((item) => ({ id: item.id, question: item.question, explanation: item.explanation, hint: item.hint }));
-      Promise.resolve(onComplete({ ...summary, missedQuestions }))
-        .then((accepted) => {
-          if (accepted !== false) AsyncStorage.removeItem(progressKey).catch(() => {});
-        })
-        .catch(() => {});
+        .map((item) => ({
+          id: item.id,
+          question: item.question,
+          explanation: item.explanation,
+          hint: item.hint
+        }));
+      const completeSummary = { ...summary, missedQuestions };
+
+      if (!summary.passed) {
+        completeLesson(completeSummary);
+        return;
+      }
+
+      setMasterySummary(completeSummary);
+      setPhase("mission");
       return;
     }
+
     setQuestionIndex((current) => current + 1);
     setQuestionAttempts(0);
     setSelectedAnswer(null);
@@ -150,7 +186,13 @@ export default function QuizLesson({
     setHintOpen(false);
   };
 
+  const confirmPractice = () => {
+    if (!masterySummary?.passed) return;
+    completeLesson({ ...masterySummary, practiceConfirmed: true });
+  };
+
   const questionProgress = questions.length ? ((questionIndex + 1) / questions.length) * 100 : 0;
+  const phaseIndex = PHASES.indexOf(phase);
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -159,6 +201,7 @@ export default function QuizLesson({
         <Text style={styles.brand}>FISH<Text style={styles.green}>_IT</Text></Text>
         <Text style={styles.xp}>⚡ {xp || 0} XP</Text>
       </View>
+
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.eyebrow}>{track.name.toUpperCase()}  •  LESSON {lessonIndex + 1} OF {totalLessons}</Text>
         <View style={styles.progressTrack}>
@@ -166,112 +209,130 @@ export default function QuizLesson({
         </View>
         <Text style={styles.step}>{lesson.stage || lesson.level || "GUIDED PRACTICE"}</Text>
         <Text style={styles.heading}>{lesson.title}</Text>
-        <Text style={styles.subheading}>Take your time. Earn mastery by answering at least 6 of 8 questions correctly on your first try. You can retry questions to learn, but retries do not inflate your score.</Text>
-        {resumedSession ? <Text style={styles.resumedNote}>↻ YOUR PREVIOUS QUIZ SESSION WAS RESTORED</Text> : null}
+        <Text style={styles.subheading}>
+          A short learning path: understand the idea, inspect an example, answer eight questions, then try the skill yourself.
+        </Text>
+        {resumedSession ? <Text style={styles.resumedNote}>↻ YOUR PREVIOUS LESSON WAS RESTORED</Text> : null}
 
-        <View style={styles.keyIdeaCard}>
-          <Text style={styles.cardLabel}>1 · KEY IDEA</Text>
-          <Text style={styles.infoText}>{lesson.explanation}</Text>
-          <Text style={styles.timeEstimate}>8 QUESTIONS  •  6/8 TO PASS  •  ABOUT 10–15 MINUTES</Text>
-        </View>
-
-        <View style={styles.exampleCard}>
-          <Text style={styles.cardLabel}>2 · STUDY THE WORKED EXAMPLE</Text>
-          <Text style={styles.exampleCode}>{lesson.starterCode || "// No starter example for this lesson yet."}</Text>
-          <Text style={styles.exampleTargetLabel}>WHAT TO LOOK FOR</Text>
-          <Text style={styles.infoText}>{lesson.expectedOutput || "Compare the code with the goal in the mini mission."}</Text>
-          <Text style={styles.exampleNote}>This is an example to inspect, not a live execution. Fish_It will only report code output once the secure runner is connected.</Text>
-        </View>
-
-        <View style={styles.quizCard}>
-          <Text style={styles.cardLabel}>3 · CHECK YOUR UNDERSTANDING</Text>
-          <View style={styles.questionHeader}>
-            <Text style={styles.questionNumber}>{String(questionIndex + 1).padStart(2, "0")}</Text>
-            <View style={styles.questionMeta}>
-              <Text style={styles.questionType}>MASTERY CHECK</Text>
-              <Text style={styles.questionCount}>QUESTION {questionIndex + 1} OF {questions.length}  •  FIRST TRY {firstTryCorrect}/{questions.length}</Text>
+        <View style={styles.phaseRow}>
+          {["LEARN", "EXAMPLE", "QUIZ", "BUILD"].map((label, index) => (
+            <View key={label} style={[styles.phasePill, index <= phaseIndex && styles.phasePillActive]}>
+              <Text style={[styles.phaseText, index <= phaseIndex && styles.phaseTextActive]}>{index + 1}. {label}</Text>
             </View>
-          </View>
-          <View style={styles.questionProgressTrack}>
-            <View style={[styles.questionProgressFill, { width: questionProgress + "%" }]} />
-          </View>
-          {question ? (
-            <>
-              <Text style={styles.question}>{question.question}</Text>
-              {question.options.map((option, index) => {
-                const selected = selectedAnswer === index;
-                return (
-                  <TouchableOpacity
-                    key={question.id ? question.id + "-" + index : index}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected, disabled: Boolean(result) }}
-                    accessibilityLabel={String.fromCharCode(65 + index) + ". " + option}
-                    disabled={Boolean(result)}
-                    onPress={() => setSelectedAnswer(index)}
-                    style={[styles.option, selected && styles.optionSelected]}
-                  >
-                    <View style={[styles.letter, selected && styles.letterSelected]}>
-                      <Text style={[styles.letterText, selected && styles.letterTextSelected]}>{String.fromCharCode(65 + index)}</Text>
-                    </View>
-                    <Text style={styles.optionText}>{option}</Text>
-                    <Text style={styles.radio}>{selected ? "●" : "○"}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </>
-          ) : (
-            <Text style={styles.tryAgain}>This lesson is missing its quiz content. Please report this lesson so it can be fixed.</Text>
-          )}
-
-          {result ? (
-            <View style={[styles.feedbackCard, result.ok ? styles.feedbackCorrect : styles.feedbackTry]}>
-              <Text style={result.ok ? styles.feedbackTitle : styles.feedbackRetryTitle}>
-                {result.ok ? "✓ NICE WORK" : "NOT QUITE — KEEP GOING"}
-              </Text>
-              <Text style={styles.feedbackText}>{result.message}</Text>
-              {result.ok && (
-                <>
-                  <Text style={styles.explanationLabel}>WHY IT WORKS</Text>
-                  <Text style={styles.feedbackText}>{result.explanation || lesson.explanation}</Text>
-                </>
-              )}
-            </View>
-          ) : null}
-
-          {alreadyCompleted ? <Text style={styles.completed}>✓ Previously completed — practice again without earning duplicate lesson XP.</Text> : null}
-          {result?.ok ? (
-            <ActionButton
-              title={questionIndex + 1 === questions.length ? "COMPLETE LESSON  →" : "NEXT QUESTION  →"}
-              onPress={advanceQuestion}
-            />
-          ) : result ? (
-            <ActionButton title="TRY AGAIN" onPress={retryQuestion} />
-          ) : (
-            <ActionButton title="CHECK MY ANSWER  →" onPress={submitAnswer} disabled={selectedAnswer === null || !question} />
-          )}
+          ))}
         </View>
 
-        <TouchableOpacity style={styles.revealRow} onPress={() => setHintOpen((value) => !value)}>
-          <Text style={styles.revealTitle}>💡  Need a hint?</Text>
-          <Text style={styles.revealAction}>{hintOpen ? "HIDE  −" : "SHOW  +"}</Text>
-        </TouchableOpacity>
-        {hintOpen ? (
-          <View style={styles.infoCard}>
-            <Text style={styles.cardLabel}>HINT — NOT THE ANSWER</Text>
-            <Text style={styles.infoText}>{question?.hint || "Look at the mini mission and compare what each option would actually do."}</Text>
+        {phase === "concept" ? (
+          <View style={styles.keyIdeaCard}>
+            <Text style={styles.cardLabel}>1 · LEARN THE CONCEPT</Text>
+            <Text style={styles.infoText}>{lesson.explanation}</Text>
+            <Text style={styles.timeEstimate}>TAKE YOUR TIME · READ THE IDEA BEFORE MOVING ON</Text>
+            <ActionButton title="NEXT: STUDY THE EXAMPLE  →" onPress={() => setPhase("example")} />
           </View>
         ) : null}
 
-        <TouchableOpacity style={styles.revealRow} onPress={() => setPracticeOpen((value) => !value)}>
-          <Text style={styles.revealTitle}>⌨  Apply the skill</Text>
-          <Text style={styles.revealAction}>{practiceOpen ? "HIDE  −" : "OPEN  +"}</Text>
-        </TouchableOpacity>
-        {practiceOpen ? (
+        {phase === "example" ? (
+          <View style={styles.exampleCard}>
+            <Text style={styles.cardLabel}>2 · STUDY THE WORKED EXAMPLE</Text>
+            <Text style={styles.exampleCode}>{lesson.starterCode || "// No starter example for this lesson yet."}</Text>
+            <Text style={styles.exampleTargetLabel}>WHAT TO LOOK FOR</Text>
+            <Text style={styles.infoText}>{lesson.expectedOutput || "Compare the example with the goal in the mini mission."}</Text>
+            <Text style={styles.exampleNote}>This is an example to inspect, not a live execution. Fish_It only reports code output when the secure runner is connected.</Text>
+            <ActionButton title="START THE 8-QUESTION QUIZ  →" onPress={() => setPhase("quiz")} />
+            <ActionButton title="BACK TO THE CONCEPT" onPress={() => setPhase("concept")} secondary />
+          </View>
+        ) : null}
+
+        {phase === "quiz" ? (
+          <>
+            <View style={styles.quizCard}>
+              <Text style={styles.cardLabel}>3 · CHECK YOUR UNDERSTANDING</Text>
+              <View style={styles.questionHeader}>
+                <Text style={styles.questionNumber}>{String(questionIndex + 1).padStart(2, "0")}</Text>
+                <View style={styles.questionMeta}>
+                  <Text style={styles.questionType}>MASTERY CHECK</Text>
+                  <Text style={styles.questionCount}>QUESTION {questionIndex + 1} OF {questions.length}  •  FIRST TRY {firstTryCorrect}/{questions.length}</Text>
+                </View>
+              </View>
+              <View style={styles.questionProgressTrack}>
+                <View style={[styles.questionProgressFill, { width: questionProgress + "%" }]} />
+              </View>
+
+              {question ? (
+                <>
+                  <Text style={styles.question}>{question.question}</Text>
+                  {question.options.map((option, index) => {
+                    const selected = selectedAnswer === index;
+                    return (
+                      <TouchableOpacity
+                        key={question.id ? question.id + "-" + index : index}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected, disabled: Boolean(result) }}
+                        accessibilityLabel={String.fromCharCode(65 + index) + ". " + option}
+                        disabled={Boolean(result)}
+                        onPress={() => setSelectedAnswer(index)}
+                        style={[styles.option, selected && styles.optionSelected]}
+                      >
+                        <View style={[styles.letter, selected && styles.letterSelected]}>
+                          <Text style={[styles.letterText, selected && styles.letterTextSelected]}>{String.fromCharCode(65 + index)}</Text>
+                        </View>
+                        <Text style={styles.optionText}>{option}</Text>
+                        <Text style={styles.radio}>{selected ? "●" : "○"}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </>
+              ) : (
+                <Text style={styles.tryAgain}>This lesson is missing its quiz content. Please report this lesson so it can be fixed.</Text>
+              )}
+
+              {result ? (
+                <View style={[styles.feedbackCard, result.ok ? styles.feedbackCorrect : styles.feedbackTry]}>
+                  <Text style={result.ok ? styles.feedbackTitle : styles.feedbackRetryTitle}>
+                    {result.ok ? "✓ NICE WORK" : "NOT QUITE — KEEP GOING"}
+                  </Text>
+                  <Text style={styles.feedbackText}>{result.message}</Text>
+                  {result.ok ? (
+                    <>
+                      <Text style={styles.explanationLabel}>WHY IT WORKS</Text>
+                      <Text style={styles.feedbackText}>{result.explanation || lesson.explanation}</Text>
+                    </>
+                  ) : null}
+                </View>
+              ) : null}
+
+              {alreadyCompleted ? <Text style={styles.completed}>✓ Previously completed — practice again without earning duplicate lesson XP.</Text> : null}
+              {result?.ok ? (
+                <ActionButton
+                  title={questionIndex + 1 === questions.length ? "FINISH QUIZ  →" : "NEXT QUESTION  →"}
+                  onPress={advanceQuestion}
+                />
+              ) : result ? (
+                <ActionButton title="TRY AGAIN" onPress={retryQuestion} />
+              ) : (
+                <ActionButton title="CHECK MY ANSWER  →" onPress={submitAnswer} disabled={selectedAnswer === null || !question} />
+              )}
+            </View>
+
+            <TouchableOpacity style={styles.revealRow} onPress={() => setHintOpen((value) => !value)}>
+              <Text style={styles.revealTitle}>💡  Need a hint?</Text>
+              <Text style={styles.revealAction}>{hintOpen ? "HIDE  −" : "SHOW  +"}</Text>
+            </TouchableOpacity>
+            {hintOpen ? (
+              <View style={styles.infoCard}>
+                <Text style={styles.cardLabel}>HINT — NOT THE ANSWER</Text>
+                <Text style={styles.infoText}>{question?.hint || "Look at the example and compare what each option would do."}</Text>
+              </View>
+            ) : null}
+          </>
+        ) : null}
+
+        {phase === "mission" ? (
           <View style={styles.practiceCard}>
-            <Text style={styles.cardLabel}>YOUR MINI MISSION</Text>
+            <Text style={styles.cardLabel}>4 · BUILD SOMETHING WITH THE SKILL</Text>
             <Text style={styles.infoText}>{lesson.task}</Text>
             {lesson.project ? <ActionButton title="＋  SAVE AS MY PROJECT" onPress={onCreateProject} secondary /> : null}
-            <Text style={[styles.cardLabel, { marginTop: 18 }]}>STARTER CODE — EDIT IT YOURSELF</Text>
+            <Text style={[styles.cardLabel, { marginTop: 18 }]}>STARTER CODE — MAKE IT YOURS</Text>
             <TextInput
               value={code}
               onChangeText={onChangeCode}
@@ -285,10 +346,13 @@ export default function QuizLesson({
             />
             <ActionButton title="CHECK MY CODE" onPress={onRunCode} secondary />
             {codeResult ? <Text style={codeResult.ok ? styles.success : styles.tryAgain}>{codeResult.message}</Text> : null}
-            <Text style={styles.runnerNote}>Code execution is not connected yet. Fish_It will not pretend your code ran when it has not.</Text>
+            <Text style={styles.runnerNote}>The secure code runner is not connected yet, so Fish_It will not pretend this code executed. Try the task and compare your work with the target.</Text>
+            <ActionButton title="I TRIED THE PRACTICE MISSION  →" onPress={confirmPractice} disabled={!masterySummary?.passed} />
+            <ActionButton title="REVIEW THE KEY IDEA" onPress={() => setPhase("concept")} secondary />
           </View>
         ) : null}
-        <Text style={styles.footer}>Every question is practice. XP tracks learning progress; it is never required to open a lesson.</Text>
+
+        <Text style={styles.footer}>XP is a progress score. Understanding and applying the skill is what matters.</Text>
       </ScrollView>
     </SafeAreaView>
   );
@@ -308,6 +372,11 @@ const styles = StyleSheet.create({
   resumedNote: { color: GREEN, fontSize: 9, fontWeight: "900", letterSpacing: 0.6, marginTop: 9 },
   heading: { color: "#F4F8F0", fontSize: 27, lineHeight: 33, fontWeight: "900", marginTop: 8 },
   subheading: { color: MUTED, fontSize: 12, lineHeight: 18, marginTop: 7 },
+  phaseRow: { flexDirection: "row", justifyContent: "space-between", gap: 6, marginTop: 19 },
+  phasePill: { flex: 1, borderRadius: 8, backgroundColor: "#0B1209", borderWidth: 1, borderColor: "#263321", paddingVertical: 8, alignItems: "center" },
+  phasePillActive: { borderColor: "#4D7137", backgroundColor: "#13200F" },
+  phaseText: { color: MUTED, fontSize: 7, fontWeight: "900", letterSpacing: 0.2 },
+  phaseTextActive: { color: GREEN },
   quizCard: { backgroundColor: "#0B1209", borderWidth: 1, borderColor: "#38552A", borderRadius: 18, padding: 16, marginTop: 21 },
   questionHeader: { flexDirection: "row", alignItems: "center", marginBottom: 12 },
   questionNumber: { color: GREEN, fontSize: 25, fontWeight: "900", marginRight: 12 },
