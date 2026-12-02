@@ -151,3 +151,24 @@ test("every additional language lesson has an authored three-question bank", () 
   }
   assert.equal(checked, 24);
 });
+
+test("every original language lesson has three authored questions", () => {
+  let checked = 0;
+  for (const [trackId, lessons] of Object.entries(LESSONS)) {
+    for (const lesson of lessons) {
+      const questions = QUIZ_BANKS[lesson.id];
+      assert.ok(Array.isArray(questions), trackId + "/" + lesson.id + " needs an authored question bank");
+      assert.equal(questions.length, 3, trackId + "/" + lesson.id + " should have three authored questions");
+      const ids = new Set();
+      for (const item of questions) {
+        assert.ok(item.id && !ids.has(item.id), lesson.id + " question IDs must be unique");
+        ids.add(item.id);
+        assert.ok(item.question && item.hint && item.explanation && item.incorrectFeedback);
+        assert.equal(item.options.length, 4);
+        assert.ok(Number.isInteger(item.answer) && item.answer >= 0 && item.answer < 4);
+      }
+      checked += 1;
+    }
+  }
+  assert.equal(checked, 24);
+});
