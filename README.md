@@ -13,6 +13,9 @@ Fish_It is a beginner-friendly coding education app built with React Native and 
 - Eight-question mastery checks for every lesson, with a visible key idea, randomized question/answer order, a 75% first-try pass threshold, helpful hints, retries, explanations, applied scenarios, expected-result checks, and expandable coding practice
 - Editable starter-code area and clear feedback when the secure code runner is not connected
 - XP rewards and daily streak tracking; XP is a learning score, not a currency or a way to purchase access
+- Microlearning lesson flow: learn a concept, study a worked example, complete an eight-question mastery quiz, and try a hands-on mission
+- 75% first-try mastery requirement; retries support learning but do not raise the first-try score
+- Local saved quiz sessions so learners can resume a lesson
 - Free plan: five new lesson completions per day across all courses. Replaying completed lessons does not use a daily slot. The allowance refreshes at midnight UTC so guest and signed-in limits use the same reset boundary.
 - First-launch age-group screen with choices for under 13, 13–17, 18+, and prefer not to say
 - Guest mode with progress and personal projects saved locally on the device
@@ -21,7 +24,8 @@ Fish_It is a beginner-friendly coding education app built with React Native and 
 - Cloud progress synchronization for signed-in learners
 - Help center and community forum UI
 - Forum topic filtering, safety filters that hold suspicious posts for moderator review, and user-submitted reports
-- Adult-only, non-personalized AdMob banner placements on the home and course-path screens; no ads during lessons, no rewarded ads, and no full-screen interstitials. Ads are disabled by default
+- Adult-only, non-personalized AdMob banner placements on the home and course-path screens plus a spaced interstitial after two successful lesson completions; no ads during active lessons, no rewarded XP ads, and no forced 15-second ad timer. Ads are disabled by default
+- Fish_It Pro subscription screen and RevenueCat entitlement integration for a target price of $0.99/month; store product and API keys still need publisher setup
 - Dark black and toxic-green visual theme
 
 ## Run locally
@@ -57,8 +61,8 @@ Fish_It is designed for learners of all ages. On first launch, a neutral age-gro
 
 The current implementation deliberately uses a conservative ad policy:
 - Under-13, teen, and undisclosed-age learners receive **no ads**.
-- Only learners who select 18 or older are eligible for one non-personalized, G-rated banner placement on the home screen and one on a course-path screen. The active lesson and lesson-completion screens contain no ads.
-- Interstitials after lessons and rewarded ads for XP have been removed. Ads do not unlock content, and users are never asked to click an ad.
+- Only learners who select 18 or older are eligible for one non-personalized, G-rated banner placement on the home screen/course-path screens and a full-screen interstitial after every two successful lesson completions at a natural break. Ads may not always fill. The active lesson and mastery quiz screens contain no ads.
+- There is no fixed 15-second ad timer: the ad network controls creative duration and dismiss behavior. Ads do not unlock content, and users are never asked to click an ad.
 - Adult banner ads are disabled unless `EXPO_PUBLIC_ADULT_ADS_ENABLED=true`. Keep this false until the Play Console target-audience declaration, privacy disclosures, UMP consent, publisher account, and production ad units have been reviewed.
 - Development uses Google's official test banner unit when `EXPO_PUBLIC_ADS_USE_TEST_IDS=true`. Set it to false only after configuring a real `EXPO_PUBLIC_ADMOB_BANNER_ID`. The sample Android/iOS app IDs in `app.json` must also be replaced before release.
 - A self-selected age group is not verified age assurance. It is a conservative product control, not a substitute for applicable legal review or platform compliance.
@@ -71,7 +75,7 @@ Fish_It has a daily free-lesson cap and adult-only banner placements, but it doe
 
 1. **Free plan:** five new lesson completions per day. Each lesson now takes about 10–15 minutes and includes eight questions plus a practice mission. Previously completed lessons can be replayed without using another daily slot. XP remains a progress score, never a currency.
 2. **Adult-only advertising:** one standard banner is eligible on the home screen and one on each course-path screen for learners who select 18+. No ads interrupt active quizzes. Banners pay for valid impressions, but revenue depends on real traffic, ad fill, geography, and advertiser demand. A small audience may earn very little, so ads alone cannot be assumed to cover hosting costs.
-3. **Fish_It Plus:** the planned paid tier can remove the daily lesson cap and add advanced practice packs, extra project templates, offline course downloads, expanded portfolio storage, and deeper capstone challenges. This should add real value rather than sell XP. Store checkout, entitlement verification, and subscription management are not implemented yet.
+3. **Fish_It Pro:** the target price is $0.99/month. Pro removes the daily lesson cap and Fish_It ads, with extra mastery/review packs, project challenges, and offline packs planned. The app now has a RevenueCat integration for the `fishit_pro` entitlement, but store products, SDK keys, test purchases, and live checkout are not configured yet. Do not call Pro sales live until the Play Console/RevenueCat setup and purchase tests pass.
 4. **School or club plans:** a later educator version could offer class progress views and group management to schools, libraries, and coding clubs.
 
 Subscriptions and purchases must use the appropriate Apple/Google billing systems, have clear renewal/cancellation terms, and be age-appropriate. Do not build a fake purchase button or promise that payments work until purchase validation and backend entitlements are implemented and tested.
@@ -93,7 +97,7 @@ The forum uses Supabase tables with Row Level Security. Signed-in learners can s
 - All current lessons are presented as eight-question mastery checks. Introductory tracks use authored question banks; other lessons combine their existing knowledge question with lesson-specific mission, concept, expected-result, debugging, verification, and learning-strategy questions. These generated application prompts still need editorial review as the curriculum grows. A learner must answer at least 6 of 8 correctly on the first attempt to pass; retries are encouraged but do not inflate the mastery score.
 - The age-group choice is self-selected and stored locally; it is not verified age assurance.
 - Advertising defaults to off. Production AdMob app IDs, banner unit, account, consent messages, and policy review are not configured.
-- Paid subscriptions, purchase validation, school plans, and a live Plus upgrade are not implemented. The daily cap currently limits use; it does not itself collect payment.
+- Subscription UI and RevenueCat integration are committed, but the Play Console product, RevenueCat offering/entitlement, public SDK keys, and test purchase verification are not configured. The daily cap currently limits use; it does not itself collect payment.
 - The lesson editor is a basic multiline input, not yet a syntax-highlighting editor.
 - The secure code runner is not connected, so code snippets can be saved in projects but cannot be executed inside Fish_It yet.
 - The in-app moderator queue is available only to trusted accounts with `app_metadata.role = moderator`; role assignment is a manual Supabase admin task.
@@ -118,7 +122,10 @@ GitHub Actions runs unit tests, exports the Android JavaScript bundle, and valid
 - `src/components/DailyLimitScreen.js` — daily free-lesson limit screen
 - `src/components/LessonComplete.js` — lesson completion screen
 - `src/components/AdBanner.js` — optional adult-only banner
-- `src/services/ads.js` — consent and adult-only AdMob banner configuration
+- `src/services/ads.js` — consent, adult-only banner/interstitial requests, and ad cadence
+- `src/services/subscriptions.js` — RevenueCat SDK setup, Pro package purchase, and entitlement checks
+- `src/components/ProScreen.js` — Fish_It Pro paywall/restore screen
+- `docs/pro-subscription-setup.md` — Google Play and RevenueCat configuration
 - `src/engine/lessonQuiz.js` — eight-question generation, quiz normalization, and answer checking
 - `src/engine/dailyLessonCap.js` — guest daily lesson allowance
 - `supabase/daily_lesson_cap.sql` — server-side daily allowance for signed-in learners
