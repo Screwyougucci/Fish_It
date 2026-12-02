@@ -4,7 +4,8 @@ import {
   FREE_DAILY_LESSON_LIMIT,
   canCompleteFreeLesson,
   getDailyLessonUsage,
-  getDailyLessonLimitMessage
+  getDailyLessonLimitMessage,
+  utcDateKey
 } from "./dailyLessonCap.js";
 
 const today = "2026-12-01";
@@ -48,4 +49,11 @@ test("invalid lesson IDs are rejected and limit copy is clear", () => {
   assert.equal(canCompleteFreeLesson(null, "", today).allowed, false);
   assert.equal(FREE_DAILY_LESSON_LIMIT, 5);
   assert.match(getDailyLessonLimitMessage(5, 5), /5 of 5 free lessons/);
+});
+
+test("daily cap date uses UTC consistently with the Supabase server", () => {
+  const justBeforeUtcMidnight = new Date("2026-12-01T23:59:59.000Z");
+  const justAfterUtcMidnight = new Date("2026-12-02T00:00:01.000Z");
+  assert.equal(utcDateKey(justBeforeUtcMidnight), "2026-12-01");
+  assert.equal(utcDateKey(justAfterUtcMidnight), "2026-12-02");
 });
