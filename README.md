@@ -10,10 +10,10 @@ Fish_It is a beginner-friendly coding education app built with React Native and 
 - Guided course paths with sequential lesson unlocking, staged skill progression, advanced milestones, and capstone projects
 - Career programs that progress from beginner concepts to portfolio-ready builds
 - Personal project workspace: create, edit, delete, track status, list technologies, and save project notes or code
-- Eight-question mastery checks for every lesson, with a visible key idea, question progress, helpful hints, retry feedback, explanations, applied scenarios, expected-result checks, and expandable coding practice
+- Eight-question mastery checks for every lesson, with a visible key idea, randomized question/answer order, a 75% first-try pass threshold, helpful hints, retries, explanations, applied scenarios, expected-result checks, and expandable coding practice
 - Editable starter-code area and clear feedback when the secure code runner is not connected
 - XP rewards and daily streak tracking; XP is a learning score, not a currency or a way to purchase access
-- Free plan: five new lesson completions per day across all courses. Replaying completed lessons does not use a daily slot. The allowance refreshes daily.
+- Free plan: five new lesson completions per day across all courses. Replaying completed lessons does not use a daily slot. The allowance refreshes at midnight UTC so guest and signed-in limits use the same reset boundary.
 - First-launch age-group screen with choices for under 13, 13–17, 18+, and prefer not to say
 - Guest mode with progress and personal projects saved locally on the device
 - Signed-in project cloud sync with per-user row-level security
@@ -90,7 +90,7 @@ The forum uses Supabase tables with Row Level Security. Signed-in learners can s
 
 ## Current limitations
 
-- All current lessons are presented as eight-question mastery checks. Introductory tracks use authored question banks; other lessons combine their existing knowledge question with lesson-specific mission, concept, expected-result, debugging, verification, and learning-strategy questions. These generated application prompts should continue to receive editorial review as the curriculum grows.
+- All current lessons are presented as eight-question mastery checks. Introductory tracks use authored question banks; other lessons combine their existing knowledge question with lesson-specific mission, concept, expected-result, debugging, verification, and learning-strategy questions. These generated application prompts still need editorial review as the curriculum grows. A learner must answer at least 6 of 8 correctly on the first attempt to pass; retries are encouraged but do not inflate the mastery score.
 - The age-group choice is self-selected and stored locally; it is not verified age assurance.
 - Advertising defaults to off. Production AdMob app IDs, banner unit, account, consent messages, and policy review are not configured.
 - Paid subscriptions, purchase validation, school plans, and a live Plus upgrade are not implemented. The daily cap currently limits use; it does not itself collect payment.
@@ -122,6 +122,7 @@ GitHub Actions runs unit tests, exports the Android JavaScript bundle, and valid
 - `src/engine/lessonQuiz.js` — eight-question generation, quiz normalization, and answer checking
 - `src/engine/dailyLessonCap.js` — guest daily lesson allowance
 - `supabase/daily_lesson_cap.sql` — server-side daily allowance for signed-in learners
+- `docs/admob-payout-guide.md` — publisher setup, revenue estimates, verification, and payout guide
 - `src/lessons/quizBanks.js` — expanded introductory question banks
 - `src/components/SkillTree.js` — visual career skill tree screen
 - `src/lessons/advancedCareerLessons.js` — intermediate and advanced career curriculum
