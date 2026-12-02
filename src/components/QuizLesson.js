@@ -3,7 +3,7 @@ import {
   SafeAreaView, ScrollView, StatusBar, StyleSheet, Text,
   TextInput, TouchableOpacity, View
 } from "react-native";
-import { evaluateLessonQuizAnswer, getLessonQuizQuestions } from "../engine/lessonQuiz";
+import { evaluateLessonQuizAnswer, getLessonQuizQuestions, gradeLessonQuiz, shuffleLessonQuestions } from "../engine/lessonQuiz";
 
 const GREEN = "#A7FF35";
 const MUTED = "#91A18D";
@@ -25,8 +25,10 @@ export default function QuizLesson({
   track, lesson, lessonIndex, totalLessons, xp, onComplete,
   code, onChangeCode, codeResult, onRunCode, onCreateProject, alreadyCompleted
 }) {
-  const questions = useMemo(() => getLessonQuizQuestions(lesson?.quiz, lesson), [lesson?.id]);
+  const questions = useMemo(() => shuffleLessonQuestions(getLessonQuizQuestions(lesson?.quiz, lesson)), [lesson?.id]);
   const [questionIndex, setQuestionIndex] = useState(0);
+  const [firstTryCorrect, setFirstTryCorrect] = useState(0);
+  const [questionAttempts, setQuestionAttempts] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState(null);
   const [result, setResult] = useState(null);
   const [hintOpen, setHintOpen] = useState(false);
@@ -35,6 +37,8 @@ export default function QuizLesson({
 
   useEffect(() => {
     setQuestionIndex(0);
+    setFirstTryCorrect(0);
+    setQuestionAttempts(0);
     setSelectedAnswer(null);
     setResult(null);
     setHintOpen(false);
@@ -42,7 +46,14 @@ export default function QuizLesson({
   }, [lesson?.id]);
 
   const submitAnswer = () => {
-    setResult(evaluateLessonQuizAnswer(question, selectedAnswer));
+    const nextResult = evaluateLessonQuizAnswer(question, selectedAnswer);
+    setResult(nextResult);
+    if (nextResult.ok && questionAttempts === 0) {
+      setFirstTryCorrect((current) => current + 1);
+    }
+    if (!nextResult.ok) {
+      setQuestionAttempts((current) => current + 1);
+    }
   };
 
   const retryQuestion = () => {
@@ -52,10 +63,11 @@ export default function QuizLesson({
 
   const advanceQuestion = () => {
     if (questionIndex + 1 >= questions.length) {
-      onComplete();
+      onComplete(gradeLessonQuiz(firstTryCorrect, questions.length));
       return;
     }
     setQuestionIndex((current) => current + 1);
+    setQuestionAttempts(0);
     setSelectedAnswer(null);
     setResult(null);
     setHintOpen(false);
@@ -77,12 +89,12 @@ export default function QuizLesson({
         </View>
         <Text style={styles.step}>{lesson.stage || lesson.level || "GUIDED PRACTICE"}</Text>
         <Text style={styles.heading}>{lesson.title}</Text>
-        <Text style={styles.subheading}>Take your time. Each lesson has eight questions, useful feedback, and a hands-on mission.</Text>
+        <Text style={styles.subheading}>Take your time. Earn mastery by answering at least 6 of 8 questions correctly on your first try. You can retry questions to learn, but retries do not inflate your score.</Text>
 
         <View style={styles.keyIdeaCard}>
           <Text style={styles.cardLabel}>KEY IDEA — READ BEFORE THE QUIZ</Text>
           <Text style={styles.infoText}>{lesson.explanation}</Text>
-          <Text style={styles.timeEstimate}>8 QUESTIONS  •  ABOUT 10–15 MINUTES</Text>
+          <Text style={styles.timeEstimate}>8 QUESTIONS  •  6/8 TO PASS  •  ABOUT 10–15 MINUTES</Text>
         </View>
 
         <View style={styles.quizCard}>
@@ -90,7 +102,7 @@ export default function QuizLesson({
             <Text style={styles.questionNumber}>{String(questionIndex + 1).padStart(2, "0")}</Text>
             <View style={styles.questionMeta}>
               <Text style={styles.questionType}>MASTERY CHECK</Text>
-              <Text style={styles.questionCount}>QUESTION {questionIndex + 1} OF {questions.length}  •  8 TOTAL</Text>
+              <Text style={styles.questionCount}>QUESTION {questionIndex + 1} OF {questions.length}  •  FIRST TRY {firstTryCorrect}/{questions.length}</Text>
             </View>
           </View>
           <View style={styles.questionProgressTrack}>
