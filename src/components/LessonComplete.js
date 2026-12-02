@@ -9,10 +9,13 @@ export default function LessonComplete({
   lessonTitle,
   xp,
   masterySummary,
+  alreadyCompleted = false,
   onContinue,
   onRetry
 }) {
-  const passed = masterySummary?.passed !== false;
+  const passed = masterySummary?.passed === true;
+  const replay = alreadyCompleted && !passed;
+  const canContinue = passed || replay;
   const score = masterySummary?.percentage ?? null;
   const correct = masterySummary?.correctFirstTry ?? null;
   const total = masterySummary?.totalQuestions ?? null;
@@ -25,8 +28,8 @@ export default function LessonComplete({
         <View style={[styles.medal, !passed && styles.reviewMedal]}>
           <Text style={styles.medalText}>{passed ? "✓" : "↻"}</Text>
         </View>
-        <Text style={styles.eyebrow}>{passed ? "MASTERY CHECK PASSED" : "MORE PRACTICE NEEDED"}</Text>
-        <Text style={styles.heading}>{passed ? "Nice work." : "Keep learning."}</Text>
+        <Text style={styles.eyebrow}>{passed ? "MASTERY CHECK PASSED" : replay ? "PRACTICE REPLAY" : "MORE PRACTICE NEEDED"}</Text>
+        <Text style={styles.heading}>{passed ? "Nice work." : replay ? "Good practice." : "Keep learning."}</Text>
         <Text style={styles.lesson}>{lessonTitle}</Text>
         <Text style={styles.track}>{trackName}</Text>
 
@@ -38,10 +41,10 @@ export default function LessonComplete({
           </View>
         )}
 
-        {passed ? (
+        {canContinue ? (
           <View style={styles.xpCard}>
             <Text style={styles.xpValue}>{xp > 0 ? "+" : ""}{xp} XP</Text>
-            <Text style={styles.xpLabel}>{xp > 0 ? "LEARNING POINTS EARNED" : "PRACTICE COMPLETED"}</Text>
+            <Text style={styles.xpLabel}>{xp > 0 ? "LEARNING POINTS EARNED" : replay ? "NO DUPLICATE XP FOR REPLAYS" : "PRACTICE COMPLETED"}</Text>
           </View>
         ) : (
           <Text style={styles.message}>
@@ -49,7 +52,7 @@ export default function LessonComplete({
           </Text>
         )}
 
-        {passed ? (
+        {canContinue ? (
           <TouchableOpacity accessibilityRole="button" onPress={onContinue} style={styles.continueButton}>
             <Text style={styles.continueText}>CONTINUE LEARNING  →</Text>
           </TouchableOpacity>
