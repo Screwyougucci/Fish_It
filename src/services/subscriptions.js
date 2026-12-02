@@ -1,5 +1,6 @@
 import { Platform } from "react-native";
 import Purchases, { LOG_LEVEL, PACKAGE_TYPE } from "react-native-purchases";
+import { canUseProCheckout } from "../engine/subscriptionPolicy";
 
 export const PRO_ENTITLEMENT_ID = "fishit_pro";
 export const PRO_MONTHLY_PRODUCT_ID = "fishit_pro_monthly";
@@ -20,10 +21,14 @@ export function hasProEntitlement(customerInfo) {
   return Boolean(customerInfo?.entitlements?.active?.[PRO_ENTITLEMENT_ID]);
 }
 
-export async function configureSubscriptions(appUserId = null) {
+export async function configureSubscriptions(appUserId = null, ageGroup = null) {
+  if (!canUseProCheckout(ageGroup)) {
+    return { configured: false, isPro: false, customerInfo: null, adultProfileRequired: true };
+  }
+
   const apiKey = API_KEYS[Platform.OS];
   if (!apiKey || Platform.OS === "web") {
-    return { configured: false, isPro: false, customerInfo: null };
+    return { configured: false, isPro: false, customerInfo: null, adultProfileRequired: false };
   }
 
   if (!configured) {
@@ -56,7 +61,7 @@ export function addSubscriptionListener(listener) {
 }
 
 export async function getProMonthlyPackage() {
-  if (!configured) throw new Error("Fish_It Pro billing is not configured yet.");
+  if (!configured) throw new Error("Fish_It Pro billing is not configured for this adult profile yet.");
   const offerings = await Purchases.getOfferings();
   const current = offerings.current;
   if (!current) throw new Error("The Fish_It Pro offer is not available in the store yet.");
