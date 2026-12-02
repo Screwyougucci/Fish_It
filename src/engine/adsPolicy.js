@@ -1,5 +1,5 @@
 export const AGE_GROUPS = ["under13", "teen", "adult", "unspecified"];
-export const LESSONS_PER_INTERSTITIAL = 2;
+export const LESSONS_PER_INTERSTITIAL = 1;
 
 export function canShowAdultBanner(ageGroup, adsEnabled, isPro = false) {
   return adsEnabled === true && ageGroup === "adult" && isPro !== true;
