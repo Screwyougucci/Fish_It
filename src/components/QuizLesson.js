@@ -170,12 +170,21 @@ export default function QuizLesson({
         {resumedSession ? <Text style={styles.resumedNote}>↻ YOUR PREVIOUS QUIZ SESSION WAS RESTORED</Text> : null}
 
         <View style={styles.keyIdeaCard}>
-          <Text style={styles.cardLabel}>KEY IDEA — READ BEFORE THE QUIZ</Text>
+          <Text style={styles.cardLabel}>1 · KEY IDEA</Text>
           <Text style={styles.infoText}>{lesson.explanation}</Text>
           <Text style={styles.timeEstimate}>8 QUESTIONS  •  6/8 TO PASS  •  ABOUT 10–15 MINUTES</Text>
         </View>
 
+        <View style={styles.exampleCard}>
+          <Text style={styles.cardLabel}>2 · STUDY THE WORKED EXAMPLE</Text>
+          <Text style={styles.exampleCode}>{lesson.starterCode || "// No starter example for this lesson yet."}</Text>
+          <Text style={styles.exampleTargetLabel}>WHAT TO LOOK FOR</Text>
+          <Text style={styles.infoText}>{lesson.expectedOutput || "Compare the code with the goal in the mini mission."}</Text>
+          <Text style={styles.exampleNote}>This is an example to inspect, not a live execution. Fish_It will only report code output once the secure runner is connected.</Text>
+        </View>
+
         <View style={styles.quizCard}>
+          <Text style={styles.cardLabel}>3 · CHECK YOUR UNDERSTANDING</Text>
           <View style={styles.questionHeader}>
             <Text style={styles.questionNumber}>{String(questionIndex + 1).padStart(2, "0")}</Text>
             <View style={styles.questionMeta}>
@@ -335,6 +344,10 @@ const styles = StyleSheet.create({
   revealTitle: { color: "#EAF1E4", fontSize: 12, fontWeight: "800" },
   revealAction: { color: GREEN, fontSize: 9, fontWeight: "900" },
   keyIdeaCard: { backgroundColor: "#0B1209", borderRadius: 12, borderWidth: 1, borderColor: "#263820", padding: 14, marginTop: 18 },
+  exampleCard: { backgroundColor: "#0B1209", borderRadius: 12, borderWidth: 1, borderColor: "#263820", padding: 14, marginTop: 10 },
+  exampleCode: { color: "#D6F8C4", backgroundColor: "#060A05", padding: 12, borderRadius: 9, fontFamily: "monospace", fontSize: 10, lineHeight: 16 },
+  exampleTargetLabel: { color: GREEN, fontSize: 8, fontWeight: "900", letterSpacing: 1, marginTop: 13, marginBottom: 6 },
+  exampleNote: { color: "#81917A", fontSize: 9, lineHeight: 14, marginTop: 10 },
   timeEstimate: { color: GREEN, fontSize: 8, fontWeight: "900", letterSpacing: 1, marginTop: 12 },
   infoCard: { backgroundColor: "#0B1209", borderRadius: 12, borderWidth: 1, borderColor: "#263820", padding: 14, marginTop: 9 },
   infoText: { color: "#B9C5B3", fontSize: 12, lineHeight: 19 },
