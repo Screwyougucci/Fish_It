@@ -275,3 +275,12 @@ Object.assign(QUIZ_BANKS, {
     authoredQuestion("cyber-password-mfa", "What additional protection does multi-factor authentication provide?", ["A second proof of identity beyond the password", "A guarantee that phishing cannot happen", "An automatic software update", "A replacement for unique passwords"], 0, "It asks for another factor, such as an authenticator code or passkey.", "MFA adds another verification factor, reducing the damage when a password is stolen.", "MFA helps protect accounts but does not make every attack impossible.")
   ]
 });
+
+
+Object.assign(QUIZ_BANKS, {
+  "html-paragraph": [
+    authoredQuestion("html-paragraph-element", "Which HTML element represents a paragraph?", ["<p>", "<img>", "<br>", "<main>"], 0, "The element name is the first letter of paragraph.", "The p element represents a paragraph of text and normally has an opening and closing tag.", "img embeds an image, br creates a line break, and main represents the page's primary content."),
+    authoredQuestion("html-paragraph-content", "Where does the paragraph text go in <p>I am learning to code.</p>?", ["Between the opening and closing p tags", "Inside the tag name", "In the href attribute", "After the document ends"], 0, "Look between the two angle-bracketed tags.", "The text node is the content between <p> and </p>.", "The paragraph's text is the element content, not an attribute."),
+    authoredQuestion("html-paragraph-purpose", "Why use a p element instead of a generic div for a paragraph?", ["It gives the text meaningful paragraph semantics", "It automatically styles the text green", "It sends the text to a server", "It turns the text into a hyperlink"], 0, "Choose the element that communicates the content's role.", "Semantic elements describe the role of content, which helps document structure and assistive technology.", "A div is generic; p identifies paragraph content.")
+  ]
+});
