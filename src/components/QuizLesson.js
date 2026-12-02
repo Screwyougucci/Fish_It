@@ -29,6 +29,7 @@ export default function QuizLesson({
   const [questionIndex, setQuestionIndex] = useState(0);
   const [firstTryCorrect, setFirstTryCorrect] = useState(0);
   const [questionAttempts, setQuestionAttempts] = useState(0);
+  const [missedQuestionIds, setMissedQuestionIds] = useState([]);
   const [selectedAnswer, setSelectedAnswer] = useState(null);
   const [result, setResult] = useState(null);
   const [hintOpen, setHintOpen] = useState(false);
@@ -39,6 +40,7 @@ export default function QuizLesson({
     setQuestionIndex(0);
     setFirstTryCorrect(0);
     setQuestionAttempts(0);
+    setMissedQuestionIds([]);
     setSelectedAnswer(null);
     setResult(null);
     setHintOpen(false);
@@ -52,6 +54,9 @@ export default function QuizLesson({
       setFirstTryCorrect((current) => current + 1);
     }
     if (!nextResult.ok) {
+      if (questionAttempts === 0 && question?.id) {
+        setMissedQuestionIds((current) => [...new Set([...current, question.id])]);
+      }
       setQuestionAttempts((current) => current + 1);
     }
   };
@@ -63,7 +68,11 @@ export default function QuizLesson({
 
   const advanceQuestion = () => {
     if (questionIndex + 1 >= questions.length) {
-      onComplete(gradeLessonQuiz(firstTryCorrect, questions.length));
+      const summary = gradeLessonQuiz(firstTryCorrect, questions.length);
+      const missedQuestions = questions
+        .filter((item) => missedQuestionIds.includes(item.id))
+        .map((item) => ({ id: item.id, question: item.question, explanation: item.explanation, hint: item.hint }));
+      onComplete({ ...summary, missedQuestions });
       return;
     }
     setQuestionIndex((current) => current + 1);
