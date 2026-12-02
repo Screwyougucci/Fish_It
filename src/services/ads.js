@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { canShowAdultBanner, canShowAdultInterstitial, shouldShowInterstitialAfterCompletion } from "../engine/adsPolicy";
+import { normalizeAdDiagnostic } from "../engine/adDiagnostics";
 import mobileAds, {
   AdsConsent,
   AdEventType,
@@ -16,6 +17,12 @@ export const AD_UNIT_IDS = {
 };
 
 const INTERSTITIAL_COUNT_KEY = "fishit-adult-interstitial-completion-count-v1";
+
+export function recordAdDiagnostic(event) {
+  const normalized = normalizeAdDiagnostic(event);
+  if (!normalized) return;
+  if (__DEV__) console.info("[Fish_It ads]", normalized);
+}
 let adsInitialization;
 let interstitialAd = null;
 let interstitialLoaded = false;
@@ -28,15 +35,18 @@ export function canRequestAdsForAgeGroup(ageGroup, isPro = false) {
 
 export async function initializeAdsAfterConsent(ageGroup, isPro = false) {
   if (!canRequestAdsForAgeGroup(ageGroup, isPro)) return false;
+  recordAdDiagnostic({ placement: "home_banner", format: "banner", outcome: "request_started" });
 
   if (!adsInitialization) {
     adsInitialization = (async () => {
       await AdsConsent.gatherConsent();
       const consent = await AdsConsent.getConsentInfo();
       if (!consent.canRequestAds) {
+        recordAdDiagnostic({ placement: "home_banner", format: "banner", outcome: "consent_denied" });
         adsInitialization = null;
         return false;
       }
+      recordAdDiagnostic({ placement: "home_banner", format: "banner", outcome: "consent_ready" });
 
       await mobileAds().setRequestConfiguration({
         maxAdContentRating: MaxAdContentRating.G,
@@ -72,10 +82,12 @@ export function preloadLessonInterstitial() {
   const ad = interstitialAd;
   interstitialUnsubscribers.push(
     ad.addAdEventListener(AdEventType.LOADED, () => {
+      recordAdDiagnostic({ placement: "lesson_interstitial", format: "interstitial", outcome: "load_success" });
       interstitialLoaded = true;
       interstitialLoading = false;
     }),
-    ad.addAdEventListener(AdEventType.ERROR, () => {
+    ad.addAdEventListener(AdEventType.ERROR, (error) => {
+      recordAdDiagnostic({ placement: "lesson_interstitial", format: "interstitial", outcome: "load_failure", errorCode: String(error?.code || "unknown") });
       interstitialLoaded = false;
       interstitialLoading = false;
       clearInterstitialListeners();
@@ -111,6 +123,7 @@ export async function showLessonInterstitialAfterCompletion({ ageGroup, isPro = 
   }
 
   const ad = interstitialAd;
+  recordAdDiagnostic({ placement: "lesson_interstitial", format: "interstitial", outcome: "show_started" });
   interstitialAd = null;
   interstitialLoaded = false;
   interstitialLoading = false;
@@ -123,6 +136,7 @@ export async function showLessonInterstitialAfterCompletion({ ageGroup, isPro = 
       settled = true;
       unsubscribeClosed();
       unsubscribeError();
+      recordAdDiagnostic({ placement: "lesson_interstitial", format: "interstitial", outcome: shown ? "show_closed" : "show_failure" });
       preloadLessonInterstitial();
       resolve(shown);
     };
