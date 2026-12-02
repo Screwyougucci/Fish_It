@@ -133,3 +133,21 @@ test("grades mastery from first-attempt answers, not XP", () => {
   assert.equal(gradeLessonQuiz(0, 0).passed, false);
   assert.equal(gradeLessonQuiz(99, 8).correctFirstTry, 8);
 });
+
+test("every additional language lesson has an authored three-question bank", () => {
+  let checked = 0;
+  for (const lessons of Object.values(EXTRA_LESSONS)) {
+    for (const lesson of lessons) {
+      const questions = QUIZ_BANKS[lesson.id];
+      assert.ok(Array.isArray(questions), lesson.id + " needs an authored question bank");
+      assert.equal(questions.length, 3, lesson.id + " should have three authored questions");
+      for (const item of questions) {
+        assert.equal(item.options.length, 4, lesson.id + " needs four answer options");
+        assert.ok(item.question && item.hint && item.explanation && item.incorrectFeedback);
+        assert.ok(item.answer >= 0 && item.answer < 4);
+      }
+      checked += 1;
+    }
+  }
+  assert.equal(checked, 24);
+});
