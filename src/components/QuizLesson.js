@@ -4,7 +4,7 @@ import {
   SafeAreaView, ScrollView, StatusBar, StyleSheet, Text,
   TextInput, TouchableOpacity, View
 } from "react-native";
-import { evaluateLessonQuizAnswer, getLessonQuizQuestions, gradeLessonQuiz, shuffleLessonQuestions } from "../engine/lessonQuiz";
+import { evaluateLessonQuizAnswer, getLessonQuizQuestions, gradeLessonQuiz, shuffleLessonQuestions, REQUIRED_QUESTIONS } from "../engine/lessonQuiz";
 
 const GREEN = "#A7FF35";
 const MUTED = "#91A18D";
@@ -28,7 +28,7 @@ export default function QuizLesson({
   code, onChangeCode, codeResult, onRunCode, onCreateProject, alreadyCompleted
 }) {
   const questions = useMemo(
-    () => shuffleLessonQuestions(getLessonQuizQuestions(lesson?.quiz, lesson)),
+    () => shuffleLessonQuestions(getLessonQuizQuestions(lesson?.quiz)),
     [lesson?.id]
   );
 
@@ -45,6 +45,7 @@ export default function QuizLesson({
   const [resumedSession, setResumedSession] = useState(false);
   const progressKey = "fish-it-quiz-progress-v1:" + (lesson?.id || "unknown");
   const question = questions[questionIndex];
+  const contentReady = questions.length === REQUIRED_QUESTIONS;
 
   useEffect(() => {
     let active = true;
@@ -130,6 +131,7 @@ export default function QuizLesson({
   ]);
 
   const submitAnswer = () => {
+    if (!contentReady) return;
     const nextResult = evaluateLessonQuizAnswer(question, selectedAnswer);
     setResult(nextResult);
     if (nextResult.ok && questionAttempts === 0) {
@@ -157,6 +159,7 @@ export default function QuizLesson({
   };
 
   const advanceQuestion = () => {
+    if (!contentReady) return;
     if (questionIndex + 1 >= questions.length) {
       const summary = gradeLessonQuiz(firstTryCorrect, questions.length);
       const missedQuestions = questions
@@ -187,7 +190,7 @@ export default function QuizLesson({
   };
 
   const confirmPractice = () => {
-    if (!masterySummary?.passed) return;
+    if (!contentReady || !masterySummary?.passed) return;
     completeLesson({ ...masterySummary, practiceConfirmed: true });
   };
 
@@ -244,6 +247,12 @@ export default function QuizLesson({
         ) : null}
 
         {phase === "quiz" ? (
+          !contentReady ? (
+            <View style={styles.incompleteCard}>
+              <Text style={styles.incompleteTitle}>LESSON CONTENT NEEDS A FIX</Text>
+              <Text style={styles.incompleteText}>This lesson needs {REQUIRED_QUESTIONS} authored questions before it can be completed. Your progress is safe; please try another lesson or report this one.</Text>
+            </View>
+          ) : (
           <>
             <View style={styles.quizCard}>
               <Text style={styles.cardLabel}>3 · CHECK YOUR UNDERSTANDING</Text>
@@ -325,6 +334,7 @@ export default function QuizLesson({
               </View>
             ) : null}
           </>
+          )
         ) : null}
 
         {phase === "mission" ? (
@@ -374,6 +384,9 @@ const styles = StyleSheet.create({
   subheading: { color: MUTED, fontSize: 12, lineHeight: 18, marginTop: 7 },
   phaseRow: { flexDirection: "row", justifyContent: "space-between", gap: 6, marginTop: 19 },
   phasePill: { flex: 1, borderRadius: 8, backgroundColor: "#0B1209", borderWidth: 1, borderColor: "#263321", paddingVertical: 8, alignItems: "center" },
+  incompleteCard: { backgroundColor: "#24180C", borderWidth: 1, borderColor: "#8D642D", borderRadius: 14, padding: 16, marginTop: 20 },
+  incompleteTitle: { color: "#FFD27A", fontSize: 10, fontWeight: "900", letterSpacing: 0.9, marginBottom: 8 },
+  incompleteText: { color: "#E3D4BA", fontSize: 11, lineHeight: 17 },
   phasePillActive: { borderColor: "#4D7137", backgroundColor: "#13200F" },
   phaseText: { color: MUTED, fontSize: 7, fontWeight: "900", letterSpacing: 0.2 },
   phaseTextActive: { color: GREEN },
