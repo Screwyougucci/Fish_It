@@ -113,9 +113,10 @@ test("shuffles question order and answer options while preserving correctness", 
   ];
   const shuffled = shuffleLessonQuestions(source, () => 0);
   assert.deepEqual(shuffled.map((item) => item.id), ["second", "first"]);
-  assert.notDeepEqual(shuffled[0].options, source[0].options);
-  assert.equal(shuffled[0].options[shuffled[0].answer], "b");
-  assert.equal(shuffled[1].options[shuffled[1].answer], "z");
+  assert.notDeepEqual(shuffled[0].options, source[1].options);
+  assert.notDeepEqual(shuffled[1].options, source[0].options);
+  assert.equal(shuffled[0].options[shuffled[0].answer], "z");
+  assert.equal(shuffled[1].options[shuffled[1].answer], "b");
   assert.deepEqual(source[0].options, ["a", "b", "c", "d"]);
 });
 
