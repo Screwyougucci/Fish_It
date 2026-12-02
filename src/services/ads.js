@@ -1,25 +1,33 @@
-import { canShowAdultBanner } from "../engine/adsPolicy";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { canShowAdultBanner, canShowAdultInterstitial, shouldShowInterstitialAfterCompletion } from "../engine/adsPolicy";
 import mobileAds, {
   AdsConsent,
+  AdEventType,
+  InterstitialAd,
   MaxAdContentRating,
   TestIds
 } from "react-native-google-mobile-ads";
 
 export const ADULT_ADS_ENABLED = process.env.EXPO_PUBLIC_ADULT_ADS_ENABLED === "true";
 export const USE_TEST_ADS = process.env.EXPO_PUBLIC_ADS_USE_TEST_IDS !== "false";
-
 export const AD_UNIT_IDS = {
-  banner: USE_TEST_ADS ? TestIds.ADAPTIVE_BANNER : process.env.EXPO_PUBLIC_ADMOB_BANNER_ID
+  banner: USE_TEST_ADS ? TestIds.ADAPTIVE_BANNER : process.env.EXPO_PUBLIC_ADMOB_BANNER_ID,
+  interstitial: USE_TEST_ADS ? TestIds.INTERSTITIAL : process.env.EXPO_PUBLIC_ADMOB_INTERSTITIAL_ID
 };
 
-export function canRequestAdsForAgeGroup(ageGroup) {
-  return canShowAdultBanner(ageGroup, ADULT_ADS_ENABLED);
+const INTERSTITIAL_COUNT_KEY = "fishit-adult-interstitial-completion-count-v1";
+let adsInitialization;
+let interstitialAd = null;
+let interstitialLoaded = false;
+let interstitialLoading = false;
+let interstitialUnsubscribers = [];
+
+export function canRequestAdsForAgeGroup(ageGroup, isPro = false) {
+  return canShowAdultBanner(ageGroup, ADULT_ADS_ENABLED, isPro);
 }
 
-let adsInitialization;
-
-export function initializeAdsAfterConsent(ageGroup) {
-  if (!canRequestAdsForAgeGroup(ageGroup)) return Promise.resolve(false);
+export async function initializeAdsAfterConsent(ageGroup, isPro = false) {
+  if (!canRequestAdsForAgeGroup(ageGroup, isPro)) return false;
 
   if (!adsInitialization) {
     adsInitialization = (async () => {
@@ -30,8 +38,6 @@ export function initializeAdsAfterConsent(ageGroup) {
         return false;
       }
 
-      // Fish_It intentionally serves no ads to child, teen, or unknown-age users.
-      // Adult ad requests are still limited to G-rated, non-personalized inventory.
       await mobileAds().setRequestConfiguration({
         maxAdContentRating: MaxAdContentRating.G,
         testDeviceIdentifiers: ["EMULATOR"]
@@ -43,5 +49,93 @@ export function initializeAdsAfterConsent(ageGroup) {
       throw error;
     });
   }
-  return adsInitialization;
+
+  const ready = await adsInitialization;
+  if (ready) preloadLessonInterstitial();
+  return ready;
+}
+
+function clearInterstitialListeners() {
+  interstitialUnsubscribers.forEach((unsubscribe) => {
+    try { unsubscribe(); } catch (_) {}
+  });
+  interstitialUnsubscribers = [];
+}
+
+export function preloadLessonInterstitial() {
+  if (!ADULT_ADS_ENABLED || !AD_UNIT_IDS.interstitial || interstitialLoaded || interstitialLoading) return;
+  interstitialLoading = true;
+  interstitialAd = InterstitialAd.createForAdRequest(AD_UNIT_IDS.interstitial, {
+    requestNonPersonalizedAdsOnly: true
+  });
+
+  const ad = interstitialAd;
+  interstitialUnsubscribers.push(
+    ad.addAdEventListener(AdEventType.LOADED, () => {
+      interstitialLoaded = true;
+      interstitialLoading = false;
+    }),
+    ad.addAdEventListener(AdEventType.ERROR, () => {
+      interstitialLoaded = false;
+      interstitialLoading = false;
+      clearInterstitialListeners();
+      interstitialAd = null;
+    })
+  );
+  ad.load();
+}
+
+async function shouldServeNextInterstitial() {
+  let completed = 0;
+  try {
+    completed = Math.max(0, Number(await AsyncStorage.getItem(INTERSTITIAL_COUNT_KEY)) || 0);
+  } catch (_) {}
+
+  if (!shouldShowInterstitialAfterCompletion(completed)) {
+    try { await AsyncStorage.setItem(INTERSTITIAL_COUNT_KEY, String(completed + 1)); } catch (_) {}
+    return false;
+  }
+
+  try { await AsyncStorage.setItem(INTERSTITIAL_COUNT_KEY, "0"); } catch (_) {}
+  return true;
+}
+
+export async function showLessonInterstitialAfterCompletion({ ageGroup, isPro = false }) {
+  if (!canShowAdultInterstitial(ageGroup, ADULT_ADS_ENABLED, isPro)) return false;
+  const due = await shouldServeNextInterstitial();
+  if (!due) return false;
+
+  if (!interstitialAd || !interstitialLoaded) {
+    preloadLessonInterstitial();
+    return false;
+  }
+
+  const ad = interstitialAd;
+  interstitialAd = null;
+  interstitialLoaded = false;
+  interstitialLoading = false;
+  clearInterstitialListeners();
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (shown) => {
+      if (settled) return;
+      settled = true;
+      unsubscribeClosed();
+      unsubscribeError();
+      preloadLessonInterstitial();
+      resolve(shown);
+    };
+    const unsubscribeClosed = ad.addAdEventListener(AdEventType.CLOSED, () => finish(true));
+    const unsubscribeError = ad.addAdEventListener(AdEventType.ERROR, () => finish(false));
+    ad.show().catch(() => finish(false));
+  });
+}
+
+export function resetAdStateForTests() {
+  clearInterstitialListeners();
+  interstitialAd = null;
+  interstitialLoaded = false;
+  interstitialLoading = false;
+  adsInitialization = null;
 }
