@@ -14,6 +14,7 @@ import QuizLesson from "./src/components/QuizLesson";
 import AudienceGate from "./src/components/AudienceGate";
 import LessonComplete from "./src/components/LessonComplete";
 import DailyLimitScreen from "./src/components/DailyLimitScreen";
+import ProScreen from "./src/components/ProScreen";
 import StreakCalendar from "./src/components/StreakCalendar";
 import { checkCodeLesson } from "./src/engine/checker";
 import { localDateKey, recordLearningDay } from "./src/engine/streaks";
@@ -25,7 +26,8 @@ import { registerWithEmail, signInWithEmail, signInWithGoogle, signOut } from ".
 import { createForumPost, loadForumPosts, reportForumPost, loadModerationQueue, loadForumReports, reviewForumPost } from "./src/services/community";
 import { loadCloudProgress, saveCloudProgress, loadDailyLessonUsage, recordDailyLessonCompletion } from "./src/services/progressSync";
 import AdBanner from "./src/components/AdBanner";
-import { ADULT_ADS_ENABLED } from "./src/services/ads";
+import { ADULT_ADS_ENABLED, showLessonInterstitialAfterCompletion } from "./src/services/ads";
+import { configureSubscriptions, addSubscriptionListener, getProMonthlyPrice, purchaseProMonthly, restoreProPurchases } from "./src/services/subscriptions";
 import { createProjectId, normalizeTechStack, validateProject, visibleProjectsForUser } from "./src/engine/projects";
 import { loadUserProjects, saveUserProjects, deleteUserProject } from "./src/services/projects";
 
@@ -95,6 +97,7 @@ export default function App() {
   const [code, setCode] = useState("");
   const [completionXp, setCompletionXp] = useState(10);
   const [masterySummary, setMasterySummary] = useState(null);
+  const [subscriptionState, setSubscriptionState] = useState({ configured: false, isPro: false, loading: true, priceString: null, error: "" });
   const [codeResult, setCodeResult] = useState(null);
   const [state, setState] = useState({
     completed: {}, streak: EMPTY_STREAK, xp: 0, guest: true, username: "Guest learner", projects: [], ageGroup: null, dailyUsage: null
@@ -153,6 +156,19 @@ export default function App() {
     });
     return () => { active = false; listener.subscription.unsubscribe(); };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    const removeListener = addSubscriptionListener((customerInfo) => {
+      if (active) setSubscriptionState((current) => ({ ...current, isPro: Boolean(customerInfo?.entitlements?.active?.fishit_pro) }));
+    });
+    configureSubscriptions(authSession?.user?.id || null).then((result) => {
+      if (active) setSubscriptionState((current) => ({ ...current, ...result, loading: false, error: "" }));
+    }).catch((error) => {
+      if (active) setSubscriptionState((current) => ({ ...current, loading: false, error: error.message }));
+    });
+    return () => { active = false; removeListener(); };
+  }, [authSession?.user?.id]);
 
   useEffect(() => {
     const userId = authSession?.user?.id;
@@ -223,12 +239,58 @@ export default function App() {
   const dailyUsageCount = isSignedIn
     ? Math.max(0, Number(state.dailyUsage?.completedCount || 0))
     : localDailyUsage.completedCount;
-  const dailyLessonsRemaining = Math.max(0, FREE_DAILY_LESSON_LIMIT - dailyUsageCount);
+  const isPro = subscriptionState.isPro === true;
+  const dailyLessonsRemaining = isPro ? null : Math.max(0, FREE_DAILY_LESSON_LIMIT - dailyUsageCount);
   const isModerator = canModerate(authSession?.user);
   const visibleProjects = visibleProjectsForUser(state.projects || [], authSession?.user?.id || null);
 
   const openTrack = (track) => {
     setSelectedTrack(track);
+    setScreen("path");
+  };
+
+  const openPro = async () => {
+    setScreen("pro");
+    if (!subscriptionState.configured) return;
+    try {
+      const priceString = await getProMonthlyPrice();
+      setSubscriptionState((current) => ({ ...current, priceString, error: "" }));
+    } catch (error) {
+      setSubscriptionState((current) => ({ ...current, error: error.message }));
+    }
+  };
+
+  const buyPro = async () => {
+    setBusy(true);
+    setSubscriptionState((current) => ({ ...current, error: "" }));
+    try {
+      const purchase = await purchaseProMonthly();
+      setSubscriptionState((current) => ({ ...current, isPro: purchase.isPro, priceString: purchase.priceString || current.priceString, error: "" }));
+      if (purchase.isPro) setScreen("home");
+    } catch (error) {
+      setSubscriptionState((current) => ({ ...current, error: error.message }));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const restorePro = async () => {
+    setBusy(true);
+    setSubscriptionState((current) => ({ ...current, error: "" }));
+    try {
+      const restored = await restoreProPurchases();
+      setSubscriptionState((current) => ({ ...current, isPro: restored.isPro, error: restored.isPro ? "" : "No active Fish_It Pro subscription was found for this store account." }));
+    } catch (error) {
+      setSubscriptionState((current) => ({ ...current, error: error.message }));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const continueAfterLesson = async () => {
+    if (completionXp > 0) {
+      try { await showLessonInterstitialAfterCompletion({ ageGroup: state.ageGroup, isPro }); } catch {}
+    }
     setScreen("path");
   };
 
@@ -239,7 +301,7 @@ export default function App() {
     if (!nextLesson || (previous && !state.completed?.[previous.id])) return;
 
     // Replays are always free. Only a new lesson completion uses a daily slot.
-    if (!state.completed?.[nextLesson.id]) {
+    if (!state.completed?.[nextLesson.id] && !isPro) {
       if (authSession?.user?.id) {
         setBusy(true);
         try {
@@ -300,7 +362,7 @@ export default function App() {
       return true;
     }
 
-    if (!alreadyCompleted) {
+    if (!alreadyCompleted && !isPro) {
       try {
         if (authSession?.user?.id) {
           const usage = await recordDailyLessonCompletion(authSession.user.id, lesson.id);
@@ -539,6 +601,7 @@ export default function App() {
       onBack={() => setScreen("home")}
       ageGroup={state.ageGroup}
       dailyLessonsRemaining={dailyLessonsRemaining}
+      proActive={isPro}
     />;
   }
 
@@ -546,8 +609,24 @@ export default function App() {
     return <DailyLimitScreen
       completedCount={dailyUsageCount}
       limit={FREE_DAILY_LESSON_LIMIT}
+      isPro={isPro}
       onBackToCourse={() => setScreen("path")}
       onHome={() => setScreen("home")}
+      onUpgrade={openPro}
+    />;
+  }
+
+  if (screen === "pro") {
+    return <ProScreen
+      onBack={() => setScreen("home")}
+      isConfigured={subscriptionState.configured}
+      isPro={isPro}
+      priceString={subscriptionState.priceString}
+      loading={subscriptionState.loading || busy}
+      error={subscriptionState.error}
+      ageGroup={state.ageGroup}
+      onPurchase={buyPro}
+      onRestore={restorePro}
     />;
   }
 
@@ -560,7 +639,7 @@ export default function App() {
         masterySummary={masterySummary}
         alreadyCompleted={Boolean(state.completed?.[lesson.id])}
         onRetry={() => setScreen("lesson")}
-        onContinue={() => setScreen("path")}
+        onContinue={continueAfterLesson}
       />
     );
   }
@@ -604,13 +683,18 @@ export default function App() {
               <Stat value={String(state.streak?.longestStreak || 0)} label="BEST STREAK" />
             </View>
             <Text style={{ color: GREEN, fontSize: 9, fontWeight: "900", letterSpacing: 0.8, marginTop: 11 }}>
-              {dailyLessonsRemaining} OF 5 FREE LESSONS LEFT TODAY
+              {isPro ? "PRO ACTIVE · UNLIMITED LESSONS · NO ADS" : dailyLessonsRemaining + " OF 5 FREE LESSONS LEFT TODAY"}
             </Text>
             <StreakCalendar activityDates={state.streak?.activityDates || []} />
             <View style={styles.progressHeader}><Text style={styles.progressLabel}>OVERALL PROGRESS</Text><Text style={styles.progressValue}>{progress}%</Text></View>
             <View style={styles.progressTrack}><View style={[styles.progressFill, { width: progress + "%" }]} /></View>
           </View>
 
+          <View style={styles.panel}>
+            <Text style={styles.sectionTitle}>{isPro ? "FISH_IT PRO ACTIVE" : "UNLOCK MORE WITH FISH_IT PRO"}</Text>
+            <Text style={styles.body}>{isPro ? "Unlimited lessons and an ad-free learning space are active." : "Go beyond five new lessons a day with unlimited learning, no ads, and extra practice for a target price of $0.99 per month."}</Text>
+            <Button title={isPro ? "VIEW PRO PLAN" : "EXPLORE FISH_IT PRO  →"} onPress={openPro} secondary />
+          </View>
           <View style={styles.sectionHeader}><Text style={styles.sectionHeading}>YOUR COURSES</Text><Text style={styles.trackCount}>8 TECH TRACKS</Text></View>
           {TRACKS.map((track, index) => {
             const trackLessons = LESSONS[track.id] || [];
@@ -663,10 +747,10 @@ export default function App() {
             <Button title="＋  CREATE A PROJECT" onPress={startNewProject} />
           </View>
 
-          {state.ageGroup === "adult" && ADULT_ADS_ENABLED && (
+          {state.ageGroup === "adult" && ADULT_ADS_ENABLED && !isPro && (
             <View style={styles.adSlot}>
               <Text style={styles.adLabel}>ADVERTISEMENT</Text>
-              <AdBanner ageGroup={state.ageGroup} />
+              <AdBanner ageGroup={state.ageGroup} isPro={isPro} />
               <Text style={styles.adCopy}>Only adult learners may see a non-personalized, G-rated banner. Younger learners do not receive ads.</Text>
             </View>
           )}
@@ -761,6 +845,7 @@ export default function App() {
             {isSignedIn ? <Button title="SIGN OUT" onPress={doSignOut} secondary /> : <Button title="CREATE ACCOUNT / SIGN IN" onPress={() => { setAuthMode("signin"); setNotice(""); setScreen("auth"); }} />}
             {!isSignedIn && <Text style={styles.muted}>Guest progress stays on this device. Create an account to enable cloud sync.</Text>}
           </View>
+          <Button title={isPro ? "MANAGE FISH_IT PRO" : "UPGRADE TO FISH_IT PRO"} onPress={openPro} secondary />
           <Button title="UPDATE AGE SETTINGS" onPress={() => setScreen("audienceGate")} secondary />
           <Button title="HELP CENTER" onPress={() => setScreen("help")} secondary />
           <Button title="COMMUNITY FORUM" onPress={() => { setScreen("forum"); refreshForum(); }} secondary />
