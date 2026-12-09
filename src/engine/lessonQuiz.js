@@ -1,4 +1,4 @@
-export const REQUIRED_QUESTIONS = 8;
+export const REQUIRED_QUESTIONS = 1;
 
 export function getLessonQuizQuestions(quiz) {
   const source = Array.isArray(quiz?.questions)
@@ -79,4 +79,3 @@ export function evaluateLessonQuizAnswer(question, selectedIndex) {
   };
 }
 
-export { REQUIRED_QUESTIONS };
