@@ -45,7 +45,7 @@ export default function QuizLesson({
   const [resumedSession, setResumedSession] = useState(false);
   const progressKey = "fish-it-quiz-progress-v1:" + (lesson?.id || "unknown");
   const question = questions[questionIndex];
-  const contentReady = questions.length === REQUIRED_QUESTIONS;
+  const contentReady = questions.length >= REQUIRED_QUESTIONS;
 
   useEffect(() => {
     let active = true;
@@ -213,7 +213,7 @@ export default function QuizLesson({
         <Text style={styles.step}>{lesson.stage || lesson.level || "GUIDED PRACTICE"}</Text>
         <Text style={styles.heading}>{lesson.title}</Text>
         <Text style={styles.subheading}>
-          A short learning path: understand the idea, inspect an example, answer eight questions, then try the skill yourself.
+          A short learning path: understand the idea, study a worked example, answer the lesson\’s practice questions, then apply the skill yourself.
         </Text>
         {resumedSession ? <Text style={styles.resumedNote}>↻ YOUR PREVIOUS LESSON WAS RESTORED</Text> : null}
 
@@ -241,7 +241,7 @@ export default function QuizLesson({
             <Text style={styles.exampleTargetLabel}>WHAT TO LOOK FOR</Text>
             <Text style={styles.infoText}>{lesson.expectedOutput || "Compare the example with the goal in the mini mission."}</Text>
             <Text style={styles.exampleNote}>This is an example to inspect, not a live execution. Fish_It only reports code output when the secure runner is connected.</Text>
-            <ActionButton title="START THE 8-QUESTION QUIZ  →" onPress={() => setPhase("quiz")} />
+            <ActionButton title="START THE {questions.length}-QUESTION QUIZ  →" onPress={() => setPhase("quiz")} />
             <ActionButton title="BACK TO THE CONCEPT" onPress={() => setPhase("concept")} secondary />
           </View>
         ) : null}
@@ -250,12 +250,12 @@ export default function QuizLesson({
           !contentReady ? (
             <View style={styles.incompleteCard}>
               <Text style={styles.incompleteTitle}>LESSON CONTENT NEEDS A FIX</Text>
-              <Text style={styles.incompleteText}>This lesson needs {REQUIRED_QUESTIONS} authored questions before it can be completed. Your progress is safe; please try another lesson or report this one.</Text>
+              <Text style={styles.incompleteText}>This lesson has no usable quiz questions yet. Your progress is safe; please try another lesson or report this one.</Text>
             </View>
           ) : (
           <>
             <View style={styles.quizCard}>
-              <Text style={styles.cardLabel}>3 · CHECK YOUR UNDERSTANDING</Text>
+              <Text style={styles.cardLabel}>3 · PRACTICE AND CHECK YOUR UNDERSTANDING</Text>
               <View style={styles.questionHeader}>
                 <Text style={styles.questionNumber}>{String(questionIndex + 1).padStart(2, "0")}</Text>
                 <View style={styles.questionMeta}>
