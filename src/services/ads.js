@@ -9,7 +9,11 @@ import mobileAds, {
   TestIds
 } from "react-native-google-mobile-ads";
 
-export const ADS_ENABLED = process.env.EXPO_PUBLIC_ADS_ENABLED === "true" || process.env.EXPO_PUBLIC_ADULT_ADS_ENABLED === "true";\nexport const FAMILIES_ADS_ENABLED = process.env.EXPO_PUBLIC_FAMILIES_ADS_ENABLED === "true";\nexport const ADULT_ADS_ENABLED = ADS_ENABLED;
+export const ADS_ENABLED =
+  process.env.EXPO_PUBLIC_ADS_ENABLED === "true" ||
+  process.env.EXPO_PUBLIC_ADULT_ADS_ENABLED === "true";
+export const FAMILIES_ADS_ENABLED = process.env.EXPO_PUBLIC_FAMILIES_ADS_ENABLED === "true";
+export const ADULT_ADS_ENABLED = ADS_ENABLED;
 export const USE_TEST_ADS = process.env.EXPO_PUBLIC_ADS_USE_TEST_IDS !== "false";
 export const AD_UNIT_IDS = {
   banner: USE_TEST_ADS ? TestIds.ADAPTIVE_BANNER : process.env.EXPO_PUBLIC_ADMOB_BANNER_ID,
@@ -23,6 +27,7 @@ export function recordAdDiagnostic(event) {
   if (!normalized) return;
   if (__DEV__) console.info("[Fish_It ads]", normalized);
 }
+
 let adsInitialization;
 let interstitialAd = null;
 let interstitialLoaded = false;
@@ -35,33 +40,36 @@ export function canRequestAdsForAgeGroup(ageGroup, isPro = false) {
 
 export async function initializeAdsAfterConsent(ageGroup, isPro = false, placement = "home_banner") {
   if (!canRequestAdsForAgeGroup(ageGroup, isPro)) return false;
+
+  const childOrUnknown = ageGroup === "under13" || ageGroup === "unspecified";
   recordAdDiagnostic({ placement, format: "banner", outcome: "request_started" });
 
-  if (!adsInitialization) {
-    adsInitialization = (async () => {
-      await AdsConsent.gatherConsent();
-      const consent = await AdsConsent.getConsentInfo();
-      if (!consent.canRequestAds) {
-        recordAdDiagnostic({ placement, format: "banner", outcome: "consent_denied" });
-        adsInitialization = null;
-        return false;
-      }
-      recordAdDiagnostic({ placement, format: "banner", outcome: "consent_ready" });
+  await AdsConsent.gatherConsent();
+  const consent = await AdsConsent.getConsentInfo();
+  if (!consent.canRequestAds) {
+    recordAdDiagnostic({ placement, format: "banner", outcome: "consent_denied" });
+    return false;
+  }
+  recordAdDiagnostic({ placement, format: "banner", outcome: "consent_ready" });
 
-      await mobileAds().setRequestConfiguration({
-        maxAdContentRating: MaxAdContentRating.G,
-        testDeviceIdentifiers: ["EMULATOR"]
-      });
-      await mobileAds().initialize();
-      return true;
-    })().catch((error) => {
+  // Unknown-age and under-13 requests receive child-directed treatment and G-rated inventory.
+  // Every banner request is also explicitly non-personalized.
+  await mobileAds().setRequestConfiguration({
+    maxAdContentRating: MaxAdContentRating.G,
+    tagForChildDirectedTreatment: childOrUnknown,
+    testDeviceIdentifiers: ["EMULATOR"]
+  });
+
+  if (!adsInitialization) {
+    adsInitialization = mobileAds().initialize().then(() => true).catch((error) => {
       adsInitialization = null;
       throw error;
     });
   }
 
   const ready = await adsInitialization;
-  if (ready) preloadLessonInterstitial();
+  // Full-screen ads are adult-only; children, unknown-age learners, and teens see banners only.
+  if (ready && ageGroup === "adult") preloadLessonInterstitial();
   return ready;
 }
 
