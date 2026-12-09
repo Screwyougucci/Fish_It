@@ -24,7 +24,8 @@ export default function LearningPath({ track, lessons, completed, xp, onOpen, on
         <View style={styles.unit}><Text style={styles.eyebrow}>UNIT 1 • THE BASICS</Text><Text style={styles.muted}>{count}/{lessons.length} COMPLETE</Text></View>
         {lessons.map((lesson, index) => {
           const done = Boolean(completed?.[lesson.id]);
-          const locked = index > 0 && !completed?.[lessons[index - 1].id];\n          const questionCount = Array.isArray(lesson.quiz?.questions) ? lesson.quiz.questions.length : (lesson.quiz?.question ? 1 : 0);
+          const locked = index > 0 && !completed?.[lessons[index - 1].id];
+          const questionCount = Array.isArray(lesson.quiz?.questions) ? lesson.quiz.questions.length : (lesson.quiz?.question ? 1 : 0);
           return (
             <View key={lesson.id} style={styles.nodeRow}>
               <View style={[styles.circle, done && styles.done, locked && styles.locked]}><Text style={styles.circleText}>{done ? "✓" : locked ? "·" : index + 1}</Text></View>
