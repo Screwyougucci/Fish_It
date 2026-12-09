@@ -213,7 +213,7 @@ export default function QuizLesson({
         <Text style={styles.step}>{lesson.stage || lesson.level || "GUIDED PRACTICE"}</Text>
         <Text style={styles.heading}>{lesson.title}</Text>
         <Text style={styles.subheading}>
-          A short learning path: understand the idea, study a worked example, answer the lesson\’s practice questions, then apply the skill yourself.
+          A short learning path: understand the idea, study a worked example, answer the lesson's practice questions, then apply the skill yourself.
         </Text>
         {resumedSession ? <Text style={styles.resumedNote}>↻ YOUR PREVIOUS LESSON WAS RESTORED</Text> : null}
 
@@ -241,7 +241,7 @@ export default function QuizLesson({
             <Text style={styles.exampleTargetLabel}>WHAT TO LOOK FOR</Text>
             <Text style={styles.infoText}>{lesson.expectedOutput || "Compare the example with the goal in the mini mission."}</Text>
             <Text style={styles.exampleNote}>This is an example to inspect, not a live execution. Fish_It only reports code output when the secure runner is connected.</Text>
-            <ActionButton title="START THE {questions.length}-QUESTION QUIZ  →" onPress={() => setPhase("quiz")} />
+            <ActionButton title={"START THE " + questions.length + "-QUESTION QUIZ  →"} onPress={() => setPhase("quiz")} />
             <ActionButton title="BACK TO THE CONCEPT" onPress={() => setPhase("concept")} secondary />
           </View>
         ) : null}
