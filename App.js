@@ -26,7 +26,7 @@ import { registerWithEmail, signInWithEmail, signInWithGoogle, signOut } from ".
 import { createForumPost, loadForumPosts, reportForumPost, loadModerationQueue, loadForumReports, reviewForumPost } from "./src/services/community";
 import { loadCloudProgress, saveCloudProgress, loadDailyLessonUsage, recordDailyLessonCompletion } from "./src/services/progressSync";
 import AdBanner from "./src/components/AdBanner";
-import { ADULT_ADS_ENABLED, showLessonInterstitialAfterCompletion } from "./src/services/ads";
+import { ADS_ENABLED, canRequestAdsForAgeGroup, showLessonInterstitialAfterCompletion } from "./src/services/ads";
 import { configureSubscriptions, addSubscriptionListener, getProMonthlyPrice, purchaseProMonthly, restoreProPurchases } from "./src/services/subscriptions";
 import { canUseProCheckout } from "./src/engine/subscriptionPolicy";
 import { createProjectId, normalizeTechStack, validateProject, visibleProjectsForUser } from "./src/engine/projects";
@@ -775,7 +775,7 @@ export default function App() {
             <Button title="＋  CREATE A PROJECT" onPress={startNewProject} />
           </View>
 
-          {state.ageGroup === "adult" && ADULT_ADS_ENABLED && !isPro && (
+          {ADS_ENABLED && canRequestAdsForAgeGroup(state.ageGroup, isPro) && (
             <View style={styles.adSlot}>
               <Text style={styles.adLabel}>ADVERTISEMENT</Text>
               <AdBanner ageGroup={state.ageGroup} isPro={isPro} />
