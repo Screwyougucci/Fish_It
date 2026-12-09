@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { View } from "react-native";
 import { BannerAd, BannerAdSize } from "react-native-google-mobile-ads";
-import { ADULT_ADS_ENABLED, AD_UNIT_IDS, initializeAdsAfterConsent, recordAdDiagnostic } from "../services/ads";
+import { ADS_ENABLED, AD_UNIT_IDS, initializeAdsAfterConsent, recordAdDiagnostic } from "../services/ads";
 
 export default function AdBanner({ ageGroup, isPro = false, placement = "home_banner" }) {
   const [ready, setReady] = useState(false);
@@ -11,7 +11,7 @@ export default function AdBanner({ ageGroup, isPro = false, placement = "home_ba
     let mounted = true;
     setReady(false);
     setFailed(false);
-    if (ageGroup !== "adult" || !ADULT_ADS_ENABLED || isPro) return () => { mounted = false; };
+    if (!ADS_ENABLED || isPro) return () => { mounted = false; };
 
     initializeAdsAfterConsent(ageGroup, isPro, placement)
       .then((allowed) => { if (mounted && allowed) setReady(true); })
@@ -20,7 +20,7 @@ export default function AdBanner({ ageGroup, isPro = false, placement = "home_ba
     return () => { mounted = false; };
   }, [ageGroup, isPro, placement]);
 
-  if (ageGroup !== "adult" || !ADULT_ADS_ENABLED || isPro || !ready || failed || !AD_UNIT_IDS.banner) return null;
+  if (!ADS_ENABLED || isPro || !ready || failed || !AD_UNIT_IDS.banner) return null;
 
   return (
     <View style={{ alignItems: "center", minHeight: 50, justifyContent: "center", marginTop: 8 }}>
