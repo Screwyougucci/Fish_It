@@ -78,7 +78,7 @@ test("intro lesson banks contain three complete, uniquely identified questions",
   }
 });
 
-test("every language, career, and advanced lesson has an eight-question mastery check", () => {
+test("every language, career, and advanced lesson has a valid authored assessment", () => {
   const allLists = [
     ...Object.values(LESSONS),
     ...Object.values(EXTRA_LESSONS),
