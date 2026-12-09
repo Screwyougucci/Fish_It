@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { canShowAdultBanner, canShowAdultInterstitial, shouldShowInterstitialAfterCompletion } from "../engine/adsPolicy";
+import { canShowBanner, canShowInterstitial, shouldShowInterstitialAfterCompletion } from "../engine/adsPolicy";
 import { normalizeAdDiagnostic } from "../engine/adDiagnostics";
 import mobileAds, {
   AdsConsent,
@@ -9,14 +9,14 @@ import mobileAds, {
   TestIds
 } from "react-native-google-mobile-ads";
 
-export const ADULT_ADS_ENABLED = process.env.EXPO_PUBLIC_ADULT_ADS_ENABLED === "true";
+export const ADS_ENABLED = process.env.EXPO_PUBLIC_ADS_ENABLED === "true" || process.env.EXPO_PUBLIC_ADULT_ADS_ENABLED === "true";\nexport const FAMILIES_ADS_ENABLED = process.env.EXPO_PUBLIC_FAMILIES_ADS_ENABLED === "true";\nexport const ADULT_ADS_ENABLED = ADS_ENABLED;
 export const USE_TEST_ADS = process.env.EXPO_PUBLIC_ADS_USE_TEST_IDS !== "false";
 export const AD_UNIT_IDS = {
   banner: USE_TEST_ADS ? TestIds.ADAPTIVE_BANNER : process.env.EXPO_PUBLIC_ADMOB_BANNER_ID,
   interstitial: USE_TEST_ADS ? TestIds.INTERSTITIAL : process.env.EXPO_PUBLIC_ADMOB_INTERSTITIAL_ID
 };
 
-const INTERSTITIAL_COUNT_KEY = "fishit-adult-interstitial-completion-count-v1";
+const INTERSTITIAL_COUNT_KEY = "fishit-interstitial-completion-count-v2";
 
 export function recordAdDiagnostic(event) {
   const normalized = normalizeAdDiagnostic(event);
@@ -30,7 +30,7 @@ let interstitialLoading = false;
 let interstitialUnsubscribers = [];
 
 export function canRequestAdsForAgeGroup(ageGroup, isPro = false) {
-  return canShowAdultBanner(ageGroup, ADULT_ADS_ENABLED, isPro);
+  return canShowBanner(ageGroup, ADS_ENABLED, isPro, FAMILIES_ADS_ENABLED);
 }
 
 export async function initializeAdsAfterConsent(ageGroup, isPro = false, placement = "home_banner") {
@@ -73,7 +73,7 @@ function clearInterstitialListeners() {
 }
 
 export function preloadLessonInterstitial() {
-  if (!ADULT_ADS_ENABLED || !AD_UNIT_IDS.interstitial || interstitialLoaded || interstitialLoading) return;
+  if (!ADS_ENABLED || !AD_UNIT_IDS.interstitial || interstitialLoaded || interstitialLoading) return;
   interstitialLoading = true;
   interstitialAd = InterstitialAd.createForAdRequest(AD_UNIT_IDS.interstitial, {
     requestNonPersonalizedAdsOnly: true
@@ -113,7 +113,7 @@ async function shouldServeNextInterstitial() {
 }
 
 export async function showLessonInterstitialAfterCompletion({ ageGroup, isPro = false }) {
-  if (!canShowAdultInterstitial(ageGroup, ADULT_ADS_ENABLED, isPro)) return false;
+  if (!canShowInterstitial(ageGroup, ADS_ENABLED, isPro)) return false;
   const due = await shouldServeNextInterstitial();
   if (!due) return false;
 
