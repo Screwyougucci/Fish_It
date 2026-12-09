@@ -791,13 +791,19 @@ Object.assign(QUIZ_BANKS, {
 });
 
 
-// Complete the original introductory banks with five additional authored questions each.
+// Add authored practice while keeping question IDs unique when banks are extended in stages.
 function appendAuthoredQuestions(lessonId, questions) {
   const existing = QUIZ_BANKS[lessonId];
   if (!Array.isArray(existing) || existing.length !== 3 || questions.length !== 5) {
     throw new Error("Expected a three-question starter bank and five additions for " + lessonId);
   }
-  QUIZ_BANKS[lessonId] = [...existing, ...questions];
+
+  const seen = new Set();
+  QUIZ_BANKS[lessonId] = [...existing, ...questions].filter((item) => {
+    if (!item?.id || seen.has(item.id)) return false;
+    seen.add(item.id);
+    return true;
+  });
 }
 
 appendAuthoredQuestions("python-hello", [
