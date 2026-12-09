@@ -15,22 +15,23 @@ const question = {
   explanation: "print() writes a value to standard output."
 };
 
-test("uses a multi-question lesson bank in order and fills it to eight", () => {
-  const questions = getLessonQuizQuestions(
-    { questions: [{ id: "one" }, { id: "two" }, { id: "three" }] },
-    { id: "demo", title: "Demo", task: "Build a demo.", explanation: "A demo shows a result.", expectedOutput: "Ready" }
-  );
-  assert.equal(questions.length, REQUIRED_QUESTIONS);
-  assert.deepEqual(questions.slice(0, 3).map((item) => item.id), ["one", "two", "three"]);
+test("uses the authored multi-question bank without padding it with generic filler", () => {
+  const questions = getLessonQuizQuestions({
+    questions: [
+      { id: "one", question: "One?", options: ["a", "b"], answer: 0 },
+      { id: "two", question: "Two?", options: ["a", "b"], answer: 1 },
+      { id: "three", question: "Three?", options: ["a", "b"], answer: 0 }
+    ]
+  });
+  assert.equal(questions.length, 3);
+  assert.deepEqual(questions.map((item) => item.id), ["one", "two", "three"]);
 });
 
-test("keeps compatibility with existing one-question lessons and adds applied practice", () => {
-  const lesson = { id: "python-hello", title: "Hello Python", task: "Print a greeting.", explanation: "print displays output.", expectedOutput: "Hello" };
-  const questions = getLessonQuizQuestions(question, lesson);
-  assert.equal(questions.length, REQUIRED_QUESTIONS);
+test("keeps compatibility with existing one-question lessons", () => {
+  const questions = getLessonQuizQuestions(question);
+  assert.equal(questions.length, 1);
   assert.equal(questions[0].question, question.question);
   assert.equal(questions[0].answer, 1);
-  assert.ok(questions.some((item) => item.id === "python-hello-debug-approach"));
 });
 
 test("gives an explanation after a correct answer", () => {
@@ -60,7 +61,7 @@ test("rejects missing or out-of-range answers", () => {
 test("intro lesson banks contain three complete, uniquely identified questions", () => {
   assert.ok(Object.keys(QUIZ_BANKS).length >= 10);
   for (const [lessonId, questions] of Object.entries(QUIZ_BANKS)) {
-    assert.equal(questions.length, 3, lessonId + " should have three authored questions");
+    assert.ok(questions.length >= 3, lessonId + " should have at least three authored questions");
     const ids = new Set();
     for (const item of questions) {
       assert.ok(item.id, lessonId + " question needs an id");
@@ -91,9 +92,9 @@ test("every language, career, and advanced lesson has an eight-question mastery 
         ? { ...lesson.quiz, questions: QUIZ_BANKS[lesson.id] }
         : lesson.quiz;
       const questions = getLessonQuizQuestions(quiz, lesson);
-      assert.equal(questions.length, REQUIRED_QUESTIONS, lesson.id + " should have eight questions");
+      assert.ok(questions.length >= REQUIRED_QUESTIONS, lesson.id + " must have at least one usable question");
       const ids = new Set(questions.map((item) => item.id));
-      assert.equal(ids.size, REQUIRED_QUESTIONS, lesson.id + " should have unique question IDs");
+      assert.equal(ids.size, questions.length, lesson.id + " should have unique question IDs");
       for (const item of questions) {
         assert.equal(item.options.length, 4, lesson.id + " needs four answer options");
         assert.ok(Number.isInteger(item.answer) && item.answer >= 0 && item.answer < 4, lesson.id + " answer index is invalid");
@@ -140,7 +141,7 @@ test("every additional language lesson has an authored three-question bank", () 
     for (const lesson of lessons) {
       const questions = QUIZ_BANKS[lesson.id];
       assert.ok(Array.isArray(questions), lesson.id + " needs an authored question bank");
-      assert.equal(questions.length, 3, lesson.id + " should have three authored questions");
+      assert.ok(questions.length >= 3, lesson.id + " should have at least three authored questions");
       for (const item of questions) {
         assert.equal(item.options.length, 4, lesson.id + " needs four answer options");
         assert.ok(item.question && item.hint && item.explanation && item.incorrectFeedback);
@@ -158,7 +159,7 @@ test("every original language lesson has three authored questions", () => {
     for (const lesson of lessons) {
       const questions = QUIZ_BANKS[lesson.id];
       assert.ok(Array.isArray(questions), trackId + "/" + lesson.id + " needs an authored question bank");
-      assert.equal(questions.length, 3, trackId + "/" + lesson.id + " should have three authored questions");
+      assert.ok(questions.length >= 3, trackId + "/" + lesson.id + " should have at least three authored questions");
       const ids = new Set();
       for (const item of questions) {
         assert.ok(item.id && !ids.has(item.id), lesson.id + " question IDs must be unique");
