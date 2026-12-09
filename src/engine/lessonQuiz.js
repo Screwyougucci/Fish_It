@@ -16,7 +16,7 @@ export function getLessonQuizQuestions(quiz) {
         }]
       : [];
 
-  return source.slice(0, REQUIRED_QUESTIONS).map((question, index) => ({
+  return source.map((question, index) => ({
     ...question,
     id: question.id || "lesson-question-" + (index + 1),
     hint: question.hint || "",
